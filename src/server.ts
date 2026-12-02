@@ -21,6 +21,7 @@ const app = await buildApp({ db, mailer, publicUrl: config.publicUrl, logger: tr
 
 // Repeats come due at midnight in each owner's time zone, so the scheduler runs often and creates whatever is due.
 // It also sends the summary emails that are due and deletes expired sign-in state.
+const stopping = new AbortController()
 async function tick() {
   try {
     const created = await runDueRepeats(db)
@@ -29,7 +30,7 @@ async function tick() {
     app.log.error(error, 'repeat scheduler failed')
   }
   try {
-    const { sent, failed } = await sendDueSummaries(db, mailer, config.publicUrl)
+    const { sent, failed } = await sendDueSummaries(db, mailer, config.publicUrl, new Date(), stopping.signal)
     if (sent > 0) app.log.info({ sent }, 'summary emails sent')
     for (const error of failed) app.log.error(error, 'a summary email failed')
   } catch (error) {
@@ -42,12 +43,20 @@ async function tick() {
     app.log.error(error, 'pruning expired sign-in state failed')
   }
 }
-const timer = setInterval(tick, config.schedulerIntervalMs)
-void tick()
+// A run still going when the next is due finishes alone: the next one starts on the following interval.
+let running: Promise<void> | null = null
+const schedule = () => {
+  running ??= tick().finally(() => { running = null })
+}
+const timer = setInterval(schedule, config.schedulerIntervalMs)
+schedule()
 
+// On shutdown the scheduler claims nothing more and waits for the emails in flight, so none is left `sending`.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     clearInterval(timer)
+    stopping.abort()
+    await running
     await app.close()
     await db.destroy()
     process.exit(0)

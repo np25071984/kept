@@ -1,4 +1,4 @@
-import type { Mailer } from '../ledger/households.js'
+import { MailRateLimited, type Mailer } from '../ledger/households.js'
 import { accountDeletedEmail, inviteEmail, inviteToMemberEmail, signInCodeEmail, summaryEmail, type Email } from './templates.js'
 
 // Sends Kept's email through Resend's HTTP API (IMPLEMENTATION.md §6).
@@ -15,9 +15,9 @@ interface SendOptions {
   timeoutMs?: number
 }
 
-// A 409 invalid_idempotent_request: the key already sent an email, and the summary was rebuilt with other numbers since.
-export function alreadySent(status: number, body: string): boolean {
-  return status === 409 && body.includes('invalid_idempotent_request')
+// A 429 for going past Resend's requests a second, as opposed to its daily or monthly quota.
+export function rateLimited(status: number, body: string): boolean {
+  return status === 429 && body.includes('rate_limit_exceeded')
 }
 
 export function resendMailer(input: { apiKey: string; from: string; fetch?: typeof fetch }): Mailer {
@@ -30,8 +30,8 @@ export function resendMailer(input: { apiKey: string; from: string; fetch?: type
     })
     if (response.ok) return
     const body = await response.text()
-    if (alreadySent(response.status, body)) return
-    throw new Error(`Resend refused the email (${response.status}): ${body.slice(0, 200)}`)
+    const message = `Resend refused the email (${response.status}): ${body.slice(0, 200)}`
+    throw rateLimited(response.status, body) ? new MailRateLimited(message) : new Error(message)
   }
   return {
     sendInvite: (invite) => send(invite.to, inviteEmail(invite, invite.language)),

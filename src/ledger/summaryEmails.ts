@@ -2,10 +2,10 @@ import { sql } from 'kysely'
 import { inHousehold, type Db, type Tx } from '../db/db.js'
 import { isLanguage } from '../domain/language.js'
 import { numericToCents, toCents } from '../domain/money.js'
-import { buildSummary, comparedPeriod, dueSummary, SUMMARY_ATTEMPTS, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
+import { buildSummary, comparedPeriod, memberSummaries, nextSendAt, SUMMARY_ATTEMPTS, SUMMARY_CONCURRENCY, SUMMARY_STALE_MS, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
 import type { Caller } from './caller.js'
 import { listCaps } from './caps.js'
-import type { Mailer } from './households.js'
+import { MailRateLimited, type Mailer, type SummarySend } from './households.js'
 import { listQuestions } from './questions.js'
 import { getSummary } from './summary.js'
 
@@ -17,36 +17,56 @@ export function unsubscribeUrl(publicUrl: string, token: string, kind: SummaryKi
   return `${publicUrl.replace(/\/$/, '')}/unsubscribe/${token}/${kind}`
 }
 
-// Sends every summary that is due and not yet handled. One member's failure doesn't stop the others.
-export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string, now = new Date()): Promise<{ sent: number; failed: unknown[] }> {
+// Sends every summary that is due and not yet handled, SUMMARY_CONCURRENCY at a time. One member's failure, a bad time
+// zone included, doesn't stop the others. Once `stop` aborts, nothing more is claimed and the sends in flight finish.
+export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string, now = new Date(), stop?: AbortSignal): Promise<{ sent: number; failed: unknown[] }> {
   const members = await sql<Member>`select * from kept_summary_members()`.execute(db)
-  let sent = 0
   const failed: unknown[] = []
-  for (const member of members.rows) {
-    for (const kind of ['week', 'month'] as const) {
-      if (!(kind === 'week' ? member.weekly : member.monthly)) continue
+  const jobs = members.rows.flatMap((member) => {
+    try {
+      return memberSummaries(member, now).map((period) => ({ member, period }))
+    } catch (error) {
+      failed.push(error)
+      return []
+    }
+  })
+  // Each send takes the next slot before it waits for it, so the workers together keep to SUMMARY_SENDS_PER_SECOND.
+  let slot: number | null = null
+  const pace = async () => {
+    slot = nextSendAt(slot, Date.now())
+    const wait = slot - Date.now()
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+  }
+  let sent = 0
+  let next = 0
+  const worker = async () => {
+    while (next < jobs.length && !stop?.aborted) {
+      const { member, period } = jobs[next++]!
       try {
-        const period = dueSummary(kind, member.timezone, now)
-        if (period && (await sendSummary(db, mailer, publicUrl, member, period, now))) sent++
+        if (await sendSummary(db, mailer, publicUrl, member, period, now, pace)) sent++
       } catch (error) {
         failed.push(error)
       }
     }
   }
+  await Promise.all(Array.from({ length: SUMMARY_CONCURRENCY }, worker))
   return { sent, failed }
 }
 
-// The period is claimed and committed before the email goes out, so a send is never repeated, and no transaction stays
-// open while Resend answers. A failed send is marked failed and claimed again on the next run while still due, up to SUMMARY_ATTEMPTS sends.
-async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<boolean> {
+// The period is claimed and committed before the email goes out, and no transaction stays open while Resend answers. A
+// failed send, or one left `sending` past SUMMARY_STALE_MS, is claimed again while still due (reclaimable). A send Resend
+// turned away for going too fast gives its attempt back.
+async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Member, period: SummaryPeriod, now: Date, pace: () => Promise<void>): Promise<boolean> {
   const claimed = await inHousehold(db, member.household_id, (tx) => claimSummary(tx, publicUrl, member, period, now))
   if (!claimed) return false
-  const mark = (status: 'sent' | 'failed') => inHousehold(db, member.household_id, (tx) => tx.updateTable('summary_emails').set({ status })
+  const mark = (status: 'sent' | 'failed', attemptBack = false) => inHousehold(db, member.household_id, (tx) => tx.updateTable('summary_emails')
+    .set((eb) => ({ status, ...(attemptBack && { attempts: eb('attempts', '-', 1) }) }))
     .where('user_id', '=', member.user_id).where('kind', '=', period.kind).where('period', '=', period.key).execute())
   try {
+    await pace()
     await mailer.sendSummary(claimed)
   } catch (error) {
-    await mark('failed')
+    await mark('failed', error instanceof MailRateLimited)
     throw error
   }
   await mark('sent')
@@ -55,17 +75,23 @@ async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Me
 
 // What to send, with the period recorded as sending; null when it was handled already or has nothing to tell.
 // One statement claims the period: a second run at the same time waits on the row's lock, then finds it taken.
-async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<Parameters<Mailer['sendSummary']>[0] | null> {
+// A retry sends what the first claim built, so Resend meets the idempotency key with the same body every time: it
+// returns the first answer when that one was delivered, and sends this one when it wasn't.
+async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<SummarySend | null> {
   const userId = member.user_id
   const claim = await tx.insertInto('summary_emails')
-    .values({ household_id: member.household_id, user_id: userId, kind: period.kind, period: period.key, status: 'sending' })
+    .values({ household_id: member.household_id, user_id: userId, kind: period.kind, period: period.key, status: 'sending', claimed_at: now })
     .onConflict((oc) => oc.columns(['user_id', 'kind', 'period'])
-      .doUpdateSet((eb) => ({ status: 'sending', attempts: eb('summary_emails.attempts', '+', 1) }))
-      .where('summary_emails.status', '=', 'failed')
-      .where('summary_emails.attempts', '<', SUMMARY_ATTEMPTS))
-    .returning('status')
+      .doUpdateSet((eb) => ({ status: 'sending', attempts: eb('summary_emails.attempts', '+', 1), claimed_at: now }))
+      .where('summary_emails.attempts', '<', SUMMARY_ATTEMPTS)
+      .where((eb) => eb.or([
+        eb('summary_emails.status', '=', 'failed'),
+        eb.and([eb('summary_emails.status', '=', 'sending'), eb('summary_emails.claimed_at', '<', new Date(now.getTime() - SUMMARY_STALE_MS))]),
+      ])))
+    .returning('payload')
     .executeTakeFirst()
   if (!claim) return null
+  if (claim.payload) return claim.payload as unknown as SummarySend
   const user = await tx
     .selectFrom('users')
     .innerJoin('households', 'households.id', 'users.household_id')
@@ -98,11 +124,12 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
     questions: summaryQuestions((await listQuestions(tx, caller, now)).map((q) => q.kind)),
     caps: caps.map((c) => ({ name: (c.category ?? c.cost_center)!, amount: toCents(c.amount), spent: toCents(c.spent), period: c.period })),
   })
+  const row = tx.updateTable('summary_emails').where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key)
   if (!summary) {
-    await tx.updateTable('summary_emails').set({ status: 'empty' }).where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key).execute()
+    await row.set({ status: 'empty' }).execute()
     return null
   }
-  return {
+  const send: SummarySend = {
     to: user.email,
     key: `summary/${userId}/${period.kind}/${period.key}`,
     summary,
@@ -110,6 +137,8 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
     links: { app: `${publicUrl.replace(/\/$/, '')}/app`, unsubscribe: unsubscribeUrl(publicUrl, user.unsubscribe_token, period.kind) },
     language: isLanguage(user.language) ? user.language : 'en',
   }
+  await row.set({ payload: JSON.stringify(send) }).execute()
+  return send
 }
 
 export type Unsubscribe = 'week' | 'month' | 'all'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildSummary, comparedPeriod, dueSummary, periodBefore, summaryQuestions, type SummaryInput } from '../../src/domain/summaryEmail.js'
+import { buildSummary, comparedPeriod, dueSummary, memberSummaries, nextSendAt, periodBefore, reclaimable, SUMMARY_STALE_MS, summaryQuestions, type SummaryInput } from '../../src/domain/summaryEmail.js'
+import { MailRateLimited } from '../../src/ledger/households.js'
 import { resendMailer } from '../../src/mail/resend.js'
 import { summaryEmail } from '../../src/mail/templates.js'
 
@@ -33,6 +34,38 @@ describe('dueSummary', () => {
     // Monday 2026-11-02, the day after New York leaves daylight time: 20:00 is 01:00Z on the 3rd.
     expect(dueSummary('week', NY, new Date('2026-11-03T00:30:00Z'))).toBeNull()
     expect(dueSummary('week', NY, new Date('2026-11-03T01:00:00Z'))?.key).toBe('2026-10-26')
+  })
+})
+
+describe('memberSummaries', () => {
+  it('lists the due summaries the member turned on', () => {
+    const tuesdayAfterMonth = new Date('2026-12-02T01:30:00Z')
+    expect(memberSummaries({ timezone: NY, weekly: true, monthly: true }, tuesdayAfterMonth).map((p) => p.key)).toEqual(['2026-11'])
+    expect(memberSummaries({ timezone: NY, weekly: false, monthly: false }, tuesdayAfterMonth)).toEqual([])
+    expect(memberSummaries({ timezone: NY, weekly: true, monthly: false }, new Date('2026-12-01T01:30:00Z')).map((p) => p.key)).toEqual(['2026-11-23'])
+  })
+})
+
+describe('nextSendAt', () => {
+  it('spaces sends 125 ms apart, eight a second, and never schedules one in the past', () => {
+    expect(nextSendAt(null, 1000)).toBe(1000)
+    expect(nextSendAt(1000, 1000)).toBe(1125)
+    expect(nextSendAt(1125, 1010)).toBe(1250)
+    expect(nextSendAt(1000, 5000)).toBe(5000)
+  })
+})
+
+describe('reclaimable', () => {
+  const now = new Date('2026-12-01T01:30:00Z')
+  const ago = (ms: number) => new Date(now.getTime() - ms)
+  it('takes back a failed summary, or one left sending past the stale time, while it has sends left', () => {
+    expect(reclaimable({ status: 'failed', attempts: 1, claimed_at: now }, now)).toBe(true)
+    expect(reclaimable({ status: 'failed', attempts: 4, claimed_at: now }, now)).toBe(false)
+    expect(reclaimable({ status: 'sending', attempts: 1, claimed_at: ago(SUMMARY_STALE_MS - 1) }, now)).toBe(false)
+    expect(reclaimable({ status: 'sending', attempts: 1, claimed_at: ago(SUMMARY_STALE_MS + 1) }, now)).toBe(true)
+    expect(reclaimable({ status: 'sending', attempts: 4, claimed_at: ago(SUMMARY_STALE_MS + 1) }, now)).toBe(false)
+    expect(reclaimable({ status: 'sent', attempts: 1, claimed_at: ago(SUMMARY_STALE_MS + 1) }, now)).toBe(false)
+    expect(reclaimable({ status: 'empty', attempts: 1, claimed_at: ago(SUMMARY_STALE_MS + 1) }, now)).toBe(false)
   })
 })
 
@@ -158,11 +191,13 @@ describe('summaryEmail', () => {
     expect(bodies[0]!.headers).toEqual({ 'List-Unsubscribe': `<${links.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' })
   })
 
-  it('counts a key that already sent a different body as sent, and other refusals as failures', async () => {
+  it('tells going too fast apart from other refusals, a quota included', async () => {
     const answer = (status: number, body: string) => (async () => new Response(body, { status })) as typeof globalThis.fetch
     const send = (fetch: typeof globalThis.fetch) => resendMailer({ apiKey: 're_test', from: 'x', fetch }).sendSummary({ to: 'a@b.c', key: 'k', summary: buildSummary(input())!, currency: 'USD', links })
-    await expect(send(answer(409, '{"name":"invalid_idempotent_request"}'))).resolves.toBeUndefined()
-    await expect(send(answer(409, '{"name":"concurrent_idempotent_requests"}'))).rejects.toThrow('(409)')
-    await expect(send(answer(422, '{"name":"validation_error"}'))).rejects.toThrow('(422)')
+    await expect(send(answer(429, '{"name":"rate_limit_exceeded"}'))).rejects.toBeInstanceOf(MailRateLimited)
+    const quota = send(answer(429, '{"name":"daily_quota_exceeded"}'))
+    await expect(quota).rejects.toThrow('(429)')
+    await expect(quota).rejects.not.toBeInstanceOf(MailRateLimited)
+    await expect(send(answer(409, '{"name":"invalid_idempotent_request"}'))).rejects.toThrow('(409)')
   })
 })

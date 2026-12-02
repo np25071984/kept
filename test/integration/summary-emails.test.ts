@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MailRateLimited } from '../../src/ledger/households.js'
 import { sendDueSummaries } from '../../src/ledger/summaryEmails.js'
 import { client, newHousehold, startHarness, type Harness } from './helpers.js'
 
@@ -52,7 +53,7 @@ describe('summary emails', () => {
     expect(h.summaries).toHaveLength(1)
   })
 
-  it('tries again when sending fails', async () => {
+  it('tries again when sending fails, with the email the first try built', async () => {
     await alex.patch('/api/v1/me', { weekly_summary: true })
     const send = h.mailer.sendSummary
     h.mailer.sendSummary = async () => { throw new Error('Resend is down') }
@@ -61,10 +62,25 @@ describe('summary emails', () => {
     expect(failed.failed).toHaveLength(1)
     const status = () => h.owner.selectFrom('summary_emails').select('status').where('period', '=', '2026-11-23').where('status', '!=', 'empty').orderBy('created_at').execute()
     expect((await status()).map((r) => r.status)).toEqual(['sent', 'failed'])
+    // Logged after the first try: the retry still sends the first try's numbers, so Resend sees the same body for the key.
+    expect((await alex.post('/api/v1/transactions', { date: '2026-11-26', amount: 7, merchant: 'Late entry', category: 'Other' })).status).toBe(201)
     h.mailer.sendSummary = send
     expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING)).sent).toBe(1)
     expect(h.summaries.at(-1)!.summary.total).toBe(50000)
     expect((await status()).map((r) => r.status)).toEqual(['sent', 'sent'])
+  })
+
+  it('claims again a summary left sending by a crash, once the claim is ten minutes old', async () => {
+    const owner = await h.owner.selectFrom('users').select('id').where('email', '=', h.summaries[0]!.to).executeTakeFirstOrThrow()
+    const crashed = (minutesAgo: number) => h.owner.updateTable('summary_emails').set({ status: 'sending', claimed_at: new Date(MONDAY_EVENING.getTime() - minutesAgo * 60_000) })
+      .where('user_id', '=', owner.id).where('period', '=', '2026-11-23').execute()
+    const before = h.summaries.length
+    await crashed(9)
+    expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING)).sent).toBe(0)
+    await crashed(11)
+    expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING, AbortSignal.abort())).sent).toBe(0)
+    expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING)).sent).toBe(1)
+    expect(h.summaries.slice(before).map((email) => email.key)).toEqual([`summary/${owner.id}/week/2026-11-23`])
   })
 
   it('sends once when two runs claim the same summary at the same time', async () => {
@@ -77,14 +93,17 @@ describe('summary emails', () => {
     expect(h.summaries.slice(before).map((email) => email.key)).toEqual([expect.stringMatching(/^summary\/[0-9a-f-]{36}\/month\/2026-11$/)])
   })
 
-  it('stops trying after four sends Resend refused', async () => {
+  it('stops trying after four sends Resend refused, not counting the ones it turned away for going too fast', async () => {
     await alex.patch('/api/v1/me', { monthly_summary: true })
     const send = h.mailer.sendSummary
     let calls = 0
-    h.mailer.sendSummary = async () => { calls++; throw new Error('Resend refused the email (422)') }
-    for (let run = 0; run < 6; run++) await sendDueSummaries(h.db, h.mailer, 'https://kept.test', new Date(Date.parse('2026-12-02T01:30:00Z') + run * 15 * 60_000))
+    h.mailer.sendSummary = async () => {
+      calls++
+      throw calls <= 2 ? new MailRateLimited('Resend refused the email (429)') : new Error('Resend refused the email (422)')
+    }
+    for (let run = 0; run < 8; run++) await sendDueSummaries(h.db, h.mailer, 'https://kept.test', new Date(Date.parse('2026-12-02T01:30:00Z') + run * 15 * 60_000))
     h.mailer.sendSummary = send
-    expect(calls).toBe(4)
+    expect(calls).toBe(6)
     const row = await h.owner.selectFrom('summary_emails').select(['status', 'attempts']).where('kind', '=', 'month').where('status', '=', 'failed').executeTakeFirstOrThrow()
     expect(row).toEqual({ status: 'failed', attempts: 4 })
   })

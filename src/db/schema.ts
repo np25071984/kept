@@ -159,6 +159,8 @@ export interface Database {
     period: string
     status: 'empty' | 'sending' | 'sent' | 'failed'
     attempts: Generated<number>
+    claimed_at: Generated<Date>
+    payload: Json<Record<string, unknown>> | null
     created_at: Generated<Date>
   }
   notes: {

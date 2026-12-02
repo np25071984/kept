@@ -174,8 +174,13 @@ export interface Mailer {
   // Sent after a deletion commits: the proof of it, and the alarm if the member didn't do it.
   sendAccountDeleted(input: { to: string; by: 'self' | 'owner'; language?: Language }): Promise<void>
   // `key` names the member's summary for one period; the mailer delivers it once.
-  sendSummary(input: { to: string; key: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }): Promise<void>
+  sendSummary(input: SummarySend): Promise<void>
 }
+
+export interface SummarySend { to: string; key: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }
+
+// Thrown by a mailer when the provider asks it to slow down: nothing was sent, and the send doesn't count as an attempt.
+export class MailRateLimited extends Error {}
 
 // An email that already has an account gets an invite too, so the answer never reveals who has one (VISION.md §3.6).
 export async function createInvite(tx: Tx, caller: Caller, email: string, mailer: Mailer, publicUrl: string, now = new Date()) {

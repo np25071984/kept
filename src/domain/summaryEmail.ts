@@ -65,6 +65,37 @@ export function comparedPeriod(period: SummaryPeriod): SummaryPeriod | null {
 // for an outage to pass without retrying an address Resend will keep refusing all day.
 export const SUMMARY_ATTEMPTS = 4
 
+// A summary still `sending` this long after its claim was cut off by a crash or a restart, since Resend gets 10 seconds.
+// It is claimed again; the idempotency key keeps it from arriving twice.
+export const SUMMARY_STALE_MS = 10 * 60_000
+
+// Summaries in flight at once, so a slow answer from Resend doesn't hold up the rest.
+export const SUMMARY_CONCURRENCY = 6
+
+// Sends a second, all summaries together: under Resend's 10 requests a second per team, leaving room for sign-in codes.
+export const SUMMARY_SENDS_PER_SECOND = 8
+
+// When a send may start, given when the one before it was allowed to: sends are spaced evenly, never in a burst.
+export function nextSendAt(previous: number | null, now: number): number {
+  return previous === null ? now : Math.max(now, previous + 1000 / SUMMARY_SENDS_PER_SECOND)
+}
+
+// Whether a summary already claimed may be claimed again: it failed, or it was left `sending` by a crash, and it has
+// sends left. claimSummary's SQL applies the same rule in the statement that claims it.
+export function reclaimable(row: { status: 'empty' | 'sending' | 'sent' | 'failed'; attempts: number; claimed_at: Date }, now: Date): boolean {
+  if (row.attempts >= SUMMARY_ATTEMPTS) return false
+  return row.status === 'failed' || (row.status === 'sending' && row.claimed_at.getTime() < now.getTime() - SUMMARY_STALE_MS)
+}
+
+export interface SummaryMember { timezone: string; weekly: boolean; monthly: boolean }
+
+// The summaries due for a member at `now`.
+export function memberSummaries(member: SummaryMember, now: Date): SummaryPeriod[] {
+  return (['week', 'month'] as const)
+    .filter((kind) => (kind === 'week' ? member.weekly : member.monthly))
+    .flatMap((kind) => dueSummary(kind, member.timezone, now) ?? [])
+}
+
 export interface SummaryInput {
   period: SummaryPeriod
   purchases: number
