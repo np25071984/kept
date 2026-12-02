@@ -67,8 +67,7 @@ export async function createRepeat(tx: Tx, caller: Caller, body: RepeatBody): Pr
   if (source.repeat_id) throw conflict('already_repeats', 'This purchase already repeats. Change that repeat instead.')
   const schedule = checkSchedule({ frequency: body.frequency as Frequency, interval: body.interval ?? 1, anchor: body.anchor ?? source.date })
   checkEnd(body.ends_on, body.remaining)
-  const template = templateFrom(source)
-  if (!payee(template.merchant)) throw noMerchant()
+  const template = withPayee(templateFrom(source))
   const row = await tx
     .insertInto('repeats')
     .values({
@@ -107,8 +106,7 @@ export async function updateRepeat(tx: Tx, caller: Caller, id: string, patch: Re
   if (patch.transaction_id !== undefined) {
     const purchase = await getTransaction(tx, caller, patch.transaction_id)
     if (purchase.repeat_id !== row.id) throw invalid('not_this_repeat', 'transaction_id must be a purchase this repeat logged or started from.')
-    template = templateFrom(purchase)
-    if (!payee(template.merchant)) throw noMerchant()
+    template = withPayee(templateFrom(purchase))
   }
   if (patch.merchant !== undefined) {
     const merchant = payee(patch.merchant)
@@ -141,7 +139,12 @@ export async function stopRepeat(tx: Tx, caller: Caller, id: string): Promise<vo
   if (!deleted) throw notFound('Repeat')
 }
 
-const noMerchant = () => invalid('merchant_required', 'This purchase has no merchant. Ask the user who is paid, set it with edit_transaction, then try again.')
+// A repeat copies a purchase only when it names who is paid, and keeps the name trimmed.
+function withPayee(template: RepeatTemplate): RepeatTemplate {
+  const merchant = payee(template.merchant)
+  if (!merchant) throw invalid('merchant_required', 'This purchase has no merchant. A recurring bill names who is paid: set the purchase\'s merchant first.')
+  return { ...template, merchant }
+}
 
 function checkSchedule(schedule: Schedule): Schedule {
   if (!FREQUENCIES.includes(schedule.frequency)) throw invalid('invalid_frequency', 'frequency is weekly, monthly or yearly.')

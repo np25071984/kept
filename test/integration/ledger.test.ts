@@ -179,7 +179,7 @@ describe('repeats', () => {
     const mortgage = (await c.post('/api/v1/transactions', { date: '2026-10-01', amount: 2100, category: 'Housing' })).body.transaction
     const refused = await c.post('/api/v1/repeats', { transaction_id: mortgage.id, frequency: 'monthly' })
     expect(refused.status).toBe(422)
-    expect(refused.body.error).toMatchObject({ code: 'merchant_required', message: expect.stringContaining('edit_transaction') })
+    expect(refused.body.error).toMatchObject({ code: 'merchant_required', message: expect.stringContaining('set the purchase\'s merchant first') })
 
     await c.patch(`/api/v1/transactions/${mortgage.id}`, { merchant: 'Chase Mortgage' })
     const repeat = (await c.post('/api/v1/repeats', { transaction_id: mortgage.id, frequency: 'monthly' })).body
