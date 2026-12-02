@@ -173,7 +173,8 @@ export interface Mailer {
   sendSignInCode(input: { to: string; code: string; link: string; language?: Language }): Promise<void>
   // Sent after a deletion commits: the proof of it, and the alarm if the member didn't do it.
   sendAccountDeleted(input: { to: string; by: 'self' | 'owner'; language?: Language }): Promise<void>
-  sendSummary(input: { to: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }): Promise<void>
+  // `key` names the member's summary for one period; the mailer delivers it once.
+  sendSummary(input: { to: string; key: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }): Promise<void>
 }
 
 // An email that already has an account gets an invite too, so the answer never reveals who has one (VISION.md §3.6).

@@ -1,29 +1,47 @@
 import type { Mailer } from '../ledger/households.js'
 import { accountDeletedEmail, inviteEmail, inviteToMemberEmail, signInCodeEmail, summaryEmail, type Email } from './templates.js'
 
-// Sends Kept's email through Resend's HTTP API (IMPLEMENTATION.md §6). A send that takes longer than the timeout fails.
+// Sends Kept's email through Resend's HTTP API (IMPLEMENTATION.md §6).
 
-const TIMEOUT_MS = 10_000
+// The scheduler stops waiting on Resend for a summary after this long. Sign-in codes and invites wait for the answer, so
+// a member never sees an error for an email that still arrives.
+const SUMMARY_TIMEOUT_MS = 10_000
+
+interface SendOptions {
+  // List-Unsubscribe on a summary, so mail apps show their own unsubscribe button (RFC 8058).
+  emailHeaders?: Record<string, string>
+  // Resend delivers one email per key for 24 hours, so a summary retried after a timeout isn't sent twice.
+  idempotencyKey?: string
+  timeoutMs?: number
+}
+
+// A 409 invalid_idempotent_request: the key already sent an email, and the summary was rebuilt with other numbers since.
+export function alreadySent(status: number, body: string): boolean {
+  return status === 409 && body.includes('invalid_idempotent_request')
+}
 
 export function resendMailer(input: { apiKey: string; from: string; fetch?: typeof fetch }): Mailer {
-  // `headers` carries List-Unsubscribe on a summary, so mail apps show their own unsubscribe button (RFC 8058).
-  const send = async (to: string, email: Email, headers?: Record<string, string>) => {
+  const send = async (to: string, email: Email, options: SendOptions = {}) => {
     const response = await (input.fetch ?? fetch)('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { authorization: `Bearer ${input.apiKey}`, 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      body: JSON.stringify({ from: input.from, to: [to], subject: email.subject, text: email.text, html: email.html, ...(headers && { headers }) }),
+      headers: { authorization: `Bearer ${input.apiKey}`, 'content-type': 'application/json', ...(options.idempotencyKey && { 'idempotency-key': options.idempotencyKey }) },
+      ...(options.timeoutMs && { signal: AbortSignal.timeout(options.timeoutMs) }),
+      body: JSON.stringify({ from: input.from, to: [to], subject: email.subject, text: email.text, html: email.html, ...(options.emailHeaders && { headers: options.emailHeaders }) }),
     })
-    if (!response.ok) throw new Error(`Resend refused the email (${response.status}): ${(await response.text()).slice(0, 200)}`)
+    if (response.ok) return
+    const body = await response.text()
+    if (alreadySent(response.status, body)) return
+    throw new Error(`Resend refused the email (${response.status}): ${body.slice(0, 200)}`)
   }
   return {
     sendInvite: (invite) => send(invite.to, inviteEmail(invite, invite.language)),
     sendInviteToMember: (invite) => send(invite.to, inviteToMemberEmail(invite, invite.language)),
     sendSignInCode: ({ to, code, language }) => send(to, signInCodeEmail(code, language)),
     sendAccountDeleted: ({ to, by, language }) => send(to, accountDeletedEmail(by, language)),
-    sendSummary: ({ to, summary, currency, links, language }) => send(to, summaryEmail(summary, currency, links, language), {
-      'List-Unsubscribe': `<${links.unsubscribe}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    sendSummary: ({ to, key, summary, currency, links, language }) => send(to, summaryEmail(summary, currency, links, language), {
+      emailHeaders: { 'List-Unsubscribe': `<${links.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+      idempotencyKey: key,
+      timeoutMs: SUMMARY_TIMEOUT_MS,
     }),
   }
 }

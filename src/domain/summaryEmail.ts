@@ -55,8 +55,10 @@ export function periodBefore(kind: SummaryKind, day: LocalDate): SummaryPeriod {
   return { kind, from: fromParts(year, month, 1), to, key: to.slice(0, 7) }
 }
 
-export function previousPeriod(period: SummaryPeriod): SummaryPeriod {
-  return periodBefore(period.kind, period.from)
+// The period a summary's total is compared with: the month before. A week's spending swings with when the big shop or
+// a bill lands, so a weekly summary compares with nothing.
+export function comparedPeriod(period: SummaryPeriod): SummaryPeriod | null {
+  return period.kind === 'month' ? periodBefore('month', period.from) : null
 }
 
 export interface SummaryInput {
@@ -64,7 +66,8 @@ export interface SummaryInput {
   purchases: number
   // The member's spending by category for the period, as the summary endpoint returns it: a subcategory also counts in its parents.
   categories: { key: string; amount: Cents }[]
-  previous: Cents
+  // The total of the compared period, or null when there is none.
+  previous: Cents | null
   recurring: { merchant: string; amount: Cents; date: LocalDate }[]
   questions: number
   caps: { name: string; amount: Cents; spent: Cents; period: 'month' | 'year' }[]
@@ -73,7 +76,7 @@ export interface SummaryInput {
 export interface SpendingSummary {
   period: SummaryPeriod
   total: Cents
-  previous: Cents
+  previous: Cents | null
   categories: { name: string; amount: Cents }[]
   // The categories past the ones listed, together.
   rest: Cents

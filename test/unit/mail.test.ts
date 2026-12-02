@@ -43,12 +43,14 @@ describe('emails in Russian', () => {
 })
 
 describe('resendMailer', () => {
-  it('posts the email to Resend and reports a refusal', async () => {
+  it('posts the email to Resend, waits for its answer and reports a refusal', async () => {
     const calls: { url: string; init: RequestInit }[] = []
     const ok = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response('{"id":"1"}') }) as typeof fetch
     await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch: ok }).sendSignInCode({ to: 'sam@example.com', code: '123456', link: 'https://x' })
     expect(calls[0]!.url).toBe('https://api.resend.com/emails')
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer re_test')
+    expect(calls[0]!.init.signal).toBeUndefined()
+    expect(calls[0]!.init.headers).not.toHaveProperty('idempotency-key')
     expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ from: 'Kept <noreply@kept-ledger.com>', to: ['sam@example.com'], subject: 'Kept sign-in code: 123456' })
 
     const refused = (async () => new Response('domain not verified', { status: 403 })) as typeof fetch

@@ -2,7 +2,7 @@ import { sql } from 'kysely'
 import { inHousehold, type Db, type Tx } from '../db/db.js'
 import { isLanguage } from '../domain/language.js'
 import { numericToCents, toCents } from '../domain/money.js'
-import { buildSummary, dueSummary, previousPeriod, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
+import { buildSummary, comparedPeriod, dueSummary, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
 import type { Caller } from './caller.js'
 import { listCaps } from './caps.js'
 import type { Mailer } from './households.js'
@@ -39,7 +39,7 @@ export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string
 // The period is claimed and committed before the email goes out, so a send is never repeated, and no transaction stays
 // open while Resend answers. A failed send is marked failed and claimed again on the next run while still due.
 async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<boolean> {
-  const claimed = await inHousehold(db, member.household_id, (tx) => claimSummary(tx, publicUrl, member.user_id, period, now))
+  const claimed = await inHousehold(db, member.household_id, (tx) => claimSummary(tx, publicUrl, member, period, now))
   if (!claimed) return false
   const mark = (status: 'sent' | 'failed') => inHousehold(db, member.household_id, (tx) => tx.updateTable('summary_emails').set({ status })
     .where('user_id', '=', member.user_id).where('kind', '=', period.kind).where('period', '=', period.key).execute())
@@ -54,9 +54,15 @@ async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Me
 }
 
 // What to send, with the period recorded as sending; null when it was handled already or has nothing to tell.
-async function claimSummary(tx: Tx, publicUrl: string, userId: string, period: SummaryPeriod, now: Date): Promise<Parameters<Mailer['sendSummary']>[0] | null> {
-  const handled = await tx.selectFrom('summary_emails').select('status').where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key).executeTakeFirst()
-  if (handled && handled.status !== 'failed') return null
+// One statement claims the period: a second run at the same time waits on the row's lock, then finds it taken.
+async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<Parameters<Mailer['sendSummary']>[0] | null> {
+  const userId = member.user_id
+  const claim = await tx.insertInto('summary_emails')
+    .values({ household_id: member.household_id, user_id: userId, kind: period.kind, period: period.key, status: 'sending' })
+    .onConflict((oc) => oc.columns(['user_id', 'kind', 'period']).doUpdateSet({ status: 'sending' }).where('summary_emails.status', '=', 'failed'))
+    .returning('status')
+    .executeTakeFirst()
+  if (!claim) return null
   const user = await tx
     .selectFrom('users')
     .innerJoin('households', 'households.id', 'users.household_id')
@@ -64,9 +70,10 @@ async function claimSummary(tx: Tx, publicUrl: string, userId: string, period: S
     .where('users.id', '=', userId)
     .executeTakeFirstOrThrow()
   const caller: Caller = { user_id: user.id, household_id: user.household_id, role: user.role, name: user.name, timezone: user.timezone, currency: user.currency, client_id: null }
-  const previous = previousPeriod(period)
+  const compared = comparedPeriod(period)
   const byCategory = (p: SummaryPeriod) => getSummary(tx, caller, { from: p.from, to: p.to, group_by: 'category', period: 'total', scope: 'me' }, now)
-  const [current, before] = [await byCategory(period), await byCategory(previous)]
+  const current = await byCategory(period)
+  const before = compared && await byCategory(compared)
   const purchases = await tx.selectFrom('transactions').select((eb) => eb.fn.countAll<string>().as('n'))
     .where('spent_by', '=', userId).where('date', '>=', period.from).where('date', '<=', period.to).executeTakeFirstOrThrow()
   const recurring = await tx
@@ -83,18 +90,18 @@ async function claimSummary(tx: Tx, publicUrl: string, userId: string, period: S
     period,
     purchases: Number(purchases.n),
     categories: current.totals.map((row) => ({ key: row.key, amount: toCents(row.amount) })),
-    previous: before.totals.filter((row) => !row.key.includes('/')).reduce((sum, row) => sum + toCents(row.amount), 0),
+    previous: before && before.totals.filter((row) => !row.key.includes('/')).reduce((sum, row) => sum + toCents(row.amount), 0),
     recurring: recurring.map((r) => ({ merchant: r.merchant ?? r.path ?? '', amount: numericToCents(r.amount), date: r.date })),
     questions: summaryQuestions((await listQuestions(tx, caller, now)).map((q) => q.kind)),
     caps: caps.map((c) => ({ name: (c.category ?? c.cost_center)!, amount: toCents(c.amount), spent: toCents(c.spent), period: c.period })),
   })
-  const status = summary ? 'sending' : 'empty'
-  await tx.insertInto('summary_emails').values({ household_id: user.household_id, user_id: userId, kind: period.kind, period: period.key, status })
-    .onConflict((oc) => oc.columns(['user_id', 'kind', 'period']).doUpdateSet({ status }))
-    .execute()
-  if (!summary) return null
+  if (!summary) {
+    await tx.updateTable('summary_emails').set({ status: 'empty' }).where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key).execute()
+    return null
+  }
   return {
     to: user.email,
+    key: `summary/${userId}/${period.kind}/${period.key}`,
     summary,
     currency: user.currency,
     links: { app: `${publicUrl.replace(/\/$/, '')}/app`, unsubscribe: unsubscribeUrl(publicUrl, user.unsubscribe_token, period.kind) },

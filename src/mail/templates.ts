@@ -119,9 +119,9 @@ export function summaryEmail(summary: SpendingSummary, currency: string, links: 
     ? tr(lang, 'Your week in Kept: {amount}', { amount: money(summary.total) })
     : tr(lang, 'Your {month} in Kept: {amount}', { month: new Intl.DateTimeFormat(locale(lang), { month: 'long', timeZone: 'UTC' }).format(utc(summary.period.from)), amount: money(summary.total) })
   const spent = summary.total === 0 ? tr(lang, "You didn't log any purchases.") : tr(lang, 'You spent {amount}.', { amount: money(summary.total) })
-  const before = tr(lang, week ? 'the week before' : 'the month before')
-  const diff = summary.total - summary.previous
-  const change = summary.previous === 0 || summary.total === 0 ? null
+  const before = tr(lang, 'the month before')
+  const diff = summary.total - (summary.previous ?? 0)
+  const change = !summary.previous || summary.total === 0 ? null
     : diff === 0 ? tr(lang, 'The same as {before}.', { before })
     : tr(lang, diff > 0 ? '{amount} more than {before}.' : '{amount} less than {before}.', { amount: money(Math.abs(diff)), before })
   const categories = [...summary.categories.map((c) => [c.name, money(c.amount)] as const), ...(summary.rest !== 0 ? [[tr(lang, 'Everything else'), money(summary.rest)] as const] : [])]

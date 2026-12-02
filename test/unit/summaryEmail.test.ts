@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSummary, dueSummary, periodBefore, previousPeriod, summaryQuestions, type SummaryInput } from '../../src/domain/summaryEmail.js'
+import { buildSummary, comparedPeriod, dueSummary, periodBefore, summaryQuestions, type SummaryInput } from '../../src/domain/summaryEmail.js'
 import { resendMailer } from '../../src/mail/resend.js'
 import { summaryEmail } from '../../src/mail/templates.js'
 
@@ -36,10 +36,10 @@ describe('dueSummary', () => {
   })
 })
 
-describe('previousPeriod', () => {
-  it('is the week or month before', () => {
-    expect(previousPeriod({ kind: 'week', from: '2026-11-23', to: '2026-11-29', key: '2026-11-23' }).key).toBe('2026-11-16')
-    expect(previousPeriod({ kind: 'month', from: '2026-03-01', to: '2026-03-31', key: '2026-03' })).toEqual({ kind: 'month', from: '2026-02-01', to: '2026-02-28', key: '2026-02' })
+describe('comparedPeriod', () => {
+  it('is the month before, and nothing for a week', () => {
+    expect(comparedPeriod({ kind: 'week', from: '2026-11-23', to: '2026-11-29', key: '2026-11-23' })).toBeNull()
+    expect(comparedPeriod({ kind: 'month', from: '2026-03-01', to: '2026-03-31', key: '2026-03' })).toEqual({ kind: 'month', from: '2026-02-01', to: '2026-02-28', key: '2026-02' })
   })
 })
 
@@ -48,7 +48,7 @@ const input = (over: Partial<SummaryInput> = {}): SummaryInput => ({
   period: week,
   purchases: 3,
   categories: [{ key: 'Groceries', amount: 6000 }, { key: 'Groceries/Snacks', amount: 1200 }, { key: 'Transport', amount: 4000 }],
-  previous: 8000,
+  previous: null,
   recurring: [],
   questions: 0,
   caps: [],
@@ -106,13 +106,13 @@ const plain = (text: string) => text.replace(/[\u00a0\u2009\u202f]/g, ' ')
 const links = { app: 'https://kept-ledger.com/app', unsubscribe: 'https://kept-ledger.com/unsubscribe/abc/week' }
 
 describe('summaryEmail', () => {
-  it('leads with the total and the change, and links the reports and unsubscribe', () => {
+  it('leads with the total, and links the reports and unsubscribe', () => {
     const summary = buildSummary(input({ questions: 2, recurring: [{ merchant: 'Phone <Co>', amount: 5000, date: '2026-11-24' }], caps: [{ name: 'Transport', amount: 4500, spent: 4000, period: 'month' }] }))!
     const email = summaryEmail(summary, 'USD', links)
     email.text = plain(email.text)
     expect(email.subject).toBe('Your week in Kept: $100.00')
     expect(email.text).toContain('Nov 23 – 29, 2026')
-    expect(email.text).toContain('You spent $100.00.\n$20.00 more than the week before.')
+    expect(email.text).toContain('Nov 23 – 29, 2026\n\nYou spent $100.00.\n\nGroceries')
     expect(email.text).toContain('Groceries: $60.00')
     expect(email.text).toContain('- Phone <Co>, $50.00, Nov 24')
     expect(email.text).toContain('- Transport: $40.00 of the $45.00 monthly cap')
@@ -129,8 +129,9 @@ describe('summaryEmail', () => {
   })
 
   it('leaves out the change when there is nothing to compare', () => {
-    const email = summaryEmail(buildSummary(input({ previous: 0 }))!, 'USD', links)
-    expect(email.text).not.toContain('the week before')
+    const month = { kind: 'month' as const, from: '2026-11-01', to: '2026-11-30', key: '2026-11' }
+    const email = summaryEmail(buildSummary(input({ period: month, previous: 0 }))!, 'USD', links)
+    expect(email.text).not.toContain('the month before')
     const empty = summaryEmail(buildSummary(input({ purchases: 0, categories: [], questions: 1 }))!, 'USD', links)
     expect(empty.text).toContain("You didn't log any purchases.")
     expect(empty.text).toContain('1 question is waiting for you.')
@@ -147,12 +148,21 @@ describe('summaryEmail', () => {
     expect(summaryEmail(buildSummary(input({ questions: 2 }))!, 'RUB', links, 'ru').text).toContain('2 вопроса ждут вашего ответа.')
   })
 
-  it('goes out with one-click unsubscribe headers', async () => {
+  it('goes out with one-click unsubscribe headers, an idempotency key and a timeout', async () => {
     const bodies: Record<string, unknown>[] = []
     const calls: RequestInit[] = []
     const fetch = (async (_url: string, init: RequestInit) => { calls.push(init); bodies.push(JSON.parse(String(init.body))); return new Response('{}') }) as typeof globalThis.fetch
-    await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch }).sendSummary({ to: 'sam@example.com', summary: buildSummary(input())!, currency: 'USD', links })
+    await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch }).sendSummary({ to: 'sam@example.com', key: 'summary/u1/week/2026-11-23', summary: buildSummary(input())!, currency: 'USD', links })
     expect(calls[0]!.signal).toBeInstanceOf(AbortSignal)
+    expect((calls[0]!.headers as Record<string, string>)['idempotency-key']).toBe('summary/u1/week/2026-11-23')
     expect(bodies[0]!.headers).toEqual({ 'List-Unsubscribe': `<${links.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' })
+  })
+
+  it('counts a key that already sent a different body as sent, and other refusals as failures', async () => {
+    const answer = (status: number, body: string) => (async () => new Response(body, { status })) as typeof globalThis.fetch
+    const send = (fetch: typeof globalThis.fetch) => resendMailer({ apiKey: 're_test', from: 'x', fetch }).sendSummary({ to: 'a@b.c', key: 'k', summary: buildSummary(input())!, currency: 'USD', links })
+    await expect(send(answer(409, '{"name":"invalid_idempotent_request"}'))).resolves.toBeUndefined()
+    await expect(send(answer(409, '{"name":"concurrent_idempotent_requests"}'))).rejects.toThrow('(409)')
+    await expect(send(answer(422, '{"name":"validation_error"}'))).rejects.toThrow('(422)')
   })
 })

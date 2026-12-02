@@ -44,7 +44,7 @@ describe('summary emails', () => {
     expect(h.summaries).toHaveLength(1)
     const [email] = h.summaries
     expect(email!.to).toMatch(/^owner-/)
-    expect(email!.summary).toMatchObject({ period: { kind: 'week', key: '2026-11-23' }, total: 3000, previous: 2000 })
+    expect(email!.summary).toMatchObject({ period: { kind: 'week', key: '2026-11-23' }, total: 3000, previous: null })
     // $50 of the $100 cap by Nov 29: under 80%, so not listed.
     expect(email!.summary.caps).toEqual([])
     expect(email!.links.unsubscribe).toMatch(/^https:\/\/kept\.test\/unsubscribe\/[0-9a-f-]{36}\/week$/)
@@ -65,6 +65,16 @@ describe('summary emails', () => {
     expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING)).sent).toBe(1)
     expect(h.summaries.at(-1)!.summary.total).toBe(50000)
     expect((await status()).map((r) => r.status)).toEqual(['sent', 'sent'])
+  })
+
+  it('sends once when two runs claim the same summary at the same time', async () => {
+    await sam.patch('/api/v1/me', { monthly_summary: true })
+    const before = h.summaries.length
+    // Tuesday 2026-12-01 at 20:30 in New York: November is due.
+    const at = new Date('2026-12-02T01:30:00Z')
+    const runs = await Promise.all([sendDueSummaries(h.db, h.mailer, 'https://kept.test', at), sendDueSummaries(h.db, h.mailer, 'https://kept.test', at)])
+    expect(runs.map((run) => run.sent).sort()).toEqual([0, 1])
+    expect(h.summaries.slice(before).map((email) => email.key)).toEqual([expect.stringMatching(/^summary\/[0-9a-f-]{36}\/month\/2026-11$/)])
   })
 
   it('unsubscribes from the link, signed out', async () => {

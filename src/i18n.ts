@@ -61,7 +61,6 @@ const RU: Record<string, string> = {
   'Your {month} in Kept: {amount}': 'Ваш {month} в Kept: {amount}',
   "You didn't log any purchases.": 'Вы не записали ни одной покупки.',
   'You spent {amount}.': 'Вы потратили {amount}.',
-  'the week before': 'на прошлой неделе',
   'the month before': 'в прошлом месяце',
   'The same as {before}.': 'Столько же, сколько {before}.',
   '{amount} more than {before}.': 'На {amount} больше, чем {before}.',
