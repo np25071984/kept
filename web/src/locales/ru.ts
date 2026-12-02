@@ -251,6 +251,7 @@ export const ru: Record<string, string> = {
   // Settings
   Profile: 'Профиль',
   'Summary emails': 'Сводки по почте',
+  'Name and language': 'Имя и язык',
   'Your own spending, the recurring bills Kept logged, caps past 80% and open questions. Sent in the evening, after the week or month ends, and not when there is nothing to tell.': 'Ваши траты, записанные регулярные платежи, лимиты, заполненные больше чем на 80%, и открытые вопросы. Приходят вечером, когда неделя или месяц закончились, и не приходят, если рассказать нечего.',
   'Weekly, on Monday': 'Еженедельно, по понедельникам',
   'Monthly, on the 1st': 'Ежемесячно, 1-го числа',

@@ -35,7 +35,7 @@ input, select { padding: 8px 10px; border: 1px solid var(--line); border-radius:
 @media (max-width: 560px) { input, select, textarea { font-size: 16px; } }
 label, .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--fg); }
-label.check input { width: auto; }
+label.check input { width: auto; accent-color: var(--accent); }
 
 .topbar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
 .topbar-inner { max-width: 960px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
