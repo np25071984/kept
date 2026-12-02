@@ -158,6 +158,7 @@ export interface Database {
     kind: 'week' | 'month'
     period: string
     status: 'empty' | 'sending' | 'sent' | 'failed'
+    attempts: Generated<number>
     created_at: Generated<Date>
   }
   notes: {

@@ -2,7 +2,7 @@ import { sql } from 'kysely'
 import { inHousehold, type Db, type Tx } from '../db/db.js'
 import { isLanguage } from '../domain/language.js'
 import { numericToCents, toCents } from '../domain/money.js'
-import { buildSummary, comparedPeriod, dueSummary, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
+import { buildSummary, comparedPeriod, dueSummary, SUMMARY_ATTEMPTS, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
 import type { Caller } from './caller.js'
 import { listCaps } from './caps.js'
 import type { Mailer } from './households.js'
@@ -37,7 +37,7 @@ export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string
 }
 
 // The period is claimed and committed before the email goes out, so a send is never repeated, and no transaction stays
-// open while Resend answers. A failed send is marked failed and claimed again on the next run while still due.
+// open while Resend answers. A failed send is marked failed and claimed again on the next run while still due, up to SUMMARY_ATTEMPTS sends.
 async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<boolean> {
   const claimed = await inHousehold(db, member.household_id, (tx) => claimSummary(tx, publicUrl, member, period, now))
   if (!claimed) return false
@@ -59,7 +59,10 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
   const userId = member.user_id
   const claim = await tx.insertInto('summary_emails')
     .values({ household_id: member.household_id, user_id: userId, kind: period.kind, period: period.key, status: 'sending' })
-    .onConflict((oc) => oc.columns(['user_id', 'kind', 'period']).doUpdateSet({ status: 'sending' }).where('summary_emails.status', '=', 'failed'))
+    .onConflict((oc) => oc.columns(['user_id', 'kind', 'period'])
+      .doUpdateSet((eb) => ({ status: 'sending', attempts: eb('summary_emails.attempts', '+', 1) }))
+      .where('summary_emails.status', '=', 'failed')
+      .where('summary_emails.attempts', '<', SUMMARY_ATTEMPTS))
     .returning('status')
     .executeTakeFirst()
   if (!claim) return null

@@ -179,7 +179,7 @@ Every table also carries `household_id` for [row-level security](#4-security), l
 | `email`        | String | Yes      | Sign-in for the web UI and OAuth2.                           |
 | `role`         | String | Yes      | `owner` or `member`. Owners invite and remove members.       |
 | `introduced_at` | Timestamp | No    | When the agent first introduced Kept to this member. Empty = run the introduction. |
-| `language`     | String | No       | `en` or `ru`, set in Settings → Profile or at sign-up. Empty = the browser's. |
+| `language`     | String | No       | `en` or `ru`: the browser's at sign-up or when joining by invite, then changed in Settings → Profile. Empty = the browser's. |
 | `weekly_summary`, `monthly_summary` | Boolean | Yes | The [summary emails](VISION.md#summary-emails) the member chose. Both false at first. |
 | `unsubscribe_token` | UUID | Yes  | Random, in every summary's unsubscribe link, which works signed out (§4). |
 
@@ -355,6 +355,7 @@ Time zones: every timestamp is stored in UTC, and each transaction also keeps th
 | `kind`       | String    | Yes      | `week` or `month`.                                               |
 | `period`     | String    | Yes      | The Monday the week starts on (`2026-11-23`) or the month (`2026-11`). |
 | `status`     | String    | Yes      | `empty` (nothing to tell, no email), `sending`, `sent` or `failed`. |
+| `attempts`   | Integer   | Yes      | Sends so far; a failed summary is tried again up to 4 times in all. |
 | `created_at` | Timestamp | Yes      |                                                                  |
 
 ## 3. REST API
@@ -575,6 +576,6 @@ An assistant keeps the tool list it fetched when it connected, for as long as it
 - **Privacy page:** server-rendered at `/privacy` from `src/http/privacy.ts` in the visitor's language, with no scripts, and linked from the landing and sign-in pages. A change to what Kept collects, its providers, log retention or backups changes that text in the same commit.
 - **Logs and backups:** `deploy/deploy.sh` installs `deploy/kept-logs`, a cron job that clears the containers' Docker logs on the 1st and 16th of each month. DigitalOcean backs up the server's disk.
 - **One look:** the web app, the landing page and the sign-in pages load `/app/site.css` (`web/public/site.css`): the palette in light and dark, base elements, the header bar and its menus, and the per-month chart. The server pages share one header (`src/http/siteHeader.ts`).
-- **Scheduler:** every 15 minutes (`SCHEDULER_INTERVAL_MS`) the server creates due repeats, each on its owner's local date, sends the [summary emails](VISION.md#summary-emails) that are due, and deletes expired sign-in state (§5.4). A summary is due for 24 hours from 20:00 local time on its send day (`src/domain/summaryEmail.ts`), so a server down at 20:00 still sends it. Each period is claimed as `sending` in one statement and committed before the email goes out, so two runs at once can't both claim it and no transaction waits on Resend, which gets 10 seconds. Each summary carries an idempotency key for its member and period, so Resend delivers it once even when a send that timed out is tried again. A failed send is marked `failed` and tried again on the next run while still due; one cut off by a restart stays `sending` and is not.
+- **Scheduler:** every 15 minutes (`SCHEDULER_INTERVAL_MS`) the server creates due repeats, each on its owner's local date, sends the [summary emails](VISION.md#summary-emails) that are due, and deletes expired sign-in state (§5.4). A summary is due for 24 hours from 20:00 local time on its send day (`src/domain/summaryEmail.ts`), so a server down at 20:00 still sends it. Each period is claimed as `sending` in one statement and committed before the email goes out, so two runs at once can't both claim it and no transaction waits on Resend, which gets 10 seconds. Each summary carries an idempotency key for its member and period, so Resend delivers it once even when a send that timed out is tried again. A failed send is marked `failed` and tried again on the next run while still due, 4 sends in all, so an address Resend keeps refusing isn't retried all day; one cut off by a restart stays `sending` and is not.
 - **Health and version:** `GET /health` answers `{"ok": true, "version": "<commit>"}` without a key. The version is the deployed commit, passed into the image build by `deploy/deploy.sh` (`src/version.ts`; `dev` elsewhere); it is also the MCP server's version and shows at the bottom of Settings. A deploy waits until `/health` reports the new commit.
 - **Indexes** follow the lookups by member and by cost center, checked with `EXPLAIN ANALYZE` against a household with five years of purchases. Row-level security hides how many rows a household has from the planner, so an index that looks harmless can pick a worse plan: `line_items(category_id)` made yearly reports several times slower and is left out.

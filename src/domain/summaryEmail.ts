@@ -61,6 +61,10 @@ export function comparedPeriod(period: SummaryPeriod): SummaryPeriod | null {
   return period.kind === 'month' ? periodBefore('month', period.from) : null
 }
 
+// Sends of one summary before Kept gives up: a failed one is tried again on each 15-minute run, so about an hour, enough
+// for an outage to pass without retrying an address Resend will keep refusing all day.
+export const SUMMARY_ATTEMPTS = 4
+
 export interface SummaryInput {
   period: SummaryPeriod
   purchases: number

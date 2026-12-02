@@ -77,6 +77,18 @@ describe('summary emails', () => {
     expect(h.summaries.slice(before).map((email) => email.key)).toEqual([expect.stringMatching(/^summary\/[0-9a-f-]{36}\/month\/2026-11$/)])
   })
 
+  it('stops trying after four sends Resend refused', async () => {
+    await alex.patch('/api/v1/me', { monthly_summary: true })
+    const send = h.mailer.sendSummary
+    let calls = 0
+    h.mailer.sendSummary = async () => { calls++; throw new Error('Resend refused the email (422)') }
+    for (let run = 0; run < 6; run++) await sendDueSummaries(h.db, h.mailer, 'https://kept.test', new Date(Date.parse('2026-12-02T01:30:00Z') + run * 15 * 60_000))
+    h.mailer.sendSummary = send
+    expect(calls).toBe(4)
+    const row = await h.owner.selectFrom('summary_emails').select(['status', 'attempts']).where('kind', '=', 'month').where('status', '=', 'failed').executeTakeFirstOrThrow()
+    expect(row).toEqual({ status: 'failed', attempts: 4 })
+  })
+
   it('unsubscribes from the link, signed out', async () => {
     const path = new URL(h.summaries[0]!.links.unsubscribe).pathname
     const page = await h.app.inject({ method: 'GET', url: path })
