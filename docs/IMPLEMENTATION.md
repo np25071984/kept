@@ -447,6 +447,8 @@ Each household member gets their own API key or OAuth2 login. The ledger sets `s
 
 API keys look like `kept_…` and only their SHA-256 hash is stored. Members created by an invite get their first key when they accept it.
 
+A summary email's unsubscribe link, `/unsubscribe/<token>/<week|month>`, works signed out: the member's random `unsubscribe_token` names them, and it can only turn summaries off. Opening it asks before turning anything off, since mail scanners open links on their own; the `List-Unsubscribe-Post` header lets a mail app post to it directly (RFC 8058).
+
 Invites are emails from Kept carrying the household's and inviter's names, so a household may send at most 10 an hour and 30 a day (`src/domain/throttle.ts`). An email that already has an account is invited like any other and gets an email saying it can't join, so the answer never reveals who has an account.
 
 Each IP address may make a limited number of requests to each group of endpoints (`src/domain/requestLimits.ts`). They are counted in memory before authentication, so a refused request costs no database query; it gets 429 with `Retry-After`. Assistants call the token, registration and MCP endpoints from their makers' servers, where many households share a few addresses, so those limits are wide; the sign-in pages open in one person's browser and get narrow ones. The counts start over when the server restarts.

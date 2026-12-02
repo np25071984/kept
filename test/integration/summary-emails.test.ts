@@ -59,4 +59,23 @@ describe('summary emails', () => {
     expect(h.summaries.at(-1)!.summary.total).toBe(50000)
   })
 
+  it('unsubscribes from the link, signed out', async () => {
+    const path = new URL(h.summaries[0]!.links.unsubscribe).pathname
+    const page = await h.app.inject({ method: 'GET', url: path })
+    expect(page.statusCode).toBe(200)
+    expect(page.body).toContain('Unsubscribe from the weekly summary?')
+    expect((await sam.get('/api/v1/setup')).body.you.weekly_summary).toBe(true)
+
+    // A mail app's one-click unsubscribe (RFC 8058).
+    const done = await h.app.inject({ method: 'POST', url: path, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: 'List-Unsubscribe=One-Click' })
+    expect(done.statusCode).toBe(200)
+    expect((await sam.get('/api/v1/setup')).body.you.weekly_summary).toBe(false)
+
+    await sam.patch('/api/v1/me', { weekly_summary: true, monthly_summary: true })
+    await h.app.inject({ method: 'POST', url: path, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: 'all=1' })
+    expect((await sam.get('/api/v1/setup')).body.you).toMatchObject({ weekly_summary: false, monthly_summary: false })
+
+    expect((await h.app.inject({ method: 'GET', url: '/unsubscribe/00000000-0000-0000-0000-000000000000/week' })).statusCode).toBe(404)
+    expect((await h.app.inject({ method: 'POST', url: '/unsubscribe/not-a-token/week' })).statusCode).toBe(404)
+  })
 })

@@ -9,6 +9,7 @@ describe('limitFor', () => {
     expect(limitFor('POST', '/oauth/revoke')?.bucket).toBe('token')
     expect(limitFor('GET', '/oauth/authorize?client_id=x&scope=kept')?.bucket).toBe('authorize')
     expect(limitFor('POST', '/oauth/interaction/abc/email')?.bucket).toBe('signin')
+    expect(limitFor('POST', '/unsubscribe/abc/week')?.bucket).toBe('unsubscribe')
     expect(limitFor('POST', '/mcp')?.bucket).toBe('api')
     expect(limitFor('GET', '/api/v1/transactions?limit=5')?.bucket).toBe('api')
   })

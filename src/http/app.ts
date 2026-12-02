@@ -11,6 +11,7 @@ import { createOAuth, SCOPE, verifyAccessToken } from '../oauth/provider.js'
 import { oauthRoutes, protectedResourceMetadataUrl } from '../oauth/routes.js'
 import type { HumanCheck } from '../oauth/turnstile.js'
 import { limitRequests } from './requestLimits.js'
+import { unsubscribeRoutes } from './unsubscribe.js'
 import { householdRoutes } from './routes/household.js'
 import { ledgerRoutes } from './routes/ledger.js'
 import { transactionRoutes } from './routes/transactions.js'
@@ -132,6 +133,7 @@ export async function buildApp(deps: AppDeps): Promise<App> {
   connectionRoutes(app, { db: deps.db, oauth })
   mcpRoutes(app, deps.publicUrl)
   oauthRoutes(app, { db: deps.db, mailer: deps.mailer, oauth, humanCheck: deps.humanCheck ?? null })
+  unsubscribeRoutes(app, deps.db)
   await webRoutes(app, deps.publicUrl, deps.webRoot)
   return app
 }

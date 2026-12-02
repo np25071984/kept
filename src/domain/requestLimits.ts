@@ -15,6 +15,7 @@ export function limitFor(method: string, url: string): Limit | null {
   if (path === '/oauth/token' || path === '/oauth/revoke') return { bucket: 'token', max: 600, windowMs: MINUTE }
   if (path === '/oauth/authorize') return { bucket: 'authorize', max: 30, windowMs: MINUTE }
   if (path.startsWith('/oauth/interaction/')) return { bucket: 'signin', max: 60, windowMs: MINUTE }
+  if (path.startsWith('/unsubscribe/')) return { bucket: 'unsubscribe', max: 30, windowMs: MINUTE }
   if (path === '/mcp' || path.startsWith('/api/')) return { bucket: 'api', max: 3000, windowMs: MINUTE }
   return null
 }
