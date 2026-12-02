@@ -76,9 +76,31 @@ export function ProfilePage() {
         {saved && <span className="muted small">{t('Saved.')}</span>}
       </div>
     </form>
+    <SummariesSection />
     <YourDataSection />
     <DeleteAccountSection />
     </>
+  )
+}
+
+// Settings → Profile → Summary emails: each one turns on or off as soon as it is clicked (VISION.md §4.C).
+function SummariesSection() {
+  const { setup, refreshVocabulary } = useSession()
+  const [on, setOn] = useState({ weekly_summary: setup.you.weekly_summary, monthly_summary: setup.you.monthly_summary })
+  const { busy, error, act } = useAction()
+  const toggle = async (key: keyof typeof on, value: boolean) => {
+    if (!(await act(() => api.updateMe({ [key]: value })))) return
+    setOn((current) => ({ ...current, [key]: value }))
+    refreshVocabulary()
+  }
+  return (
+    <section className="section">
+      <h2>{t('Summary emails')}</h2>
+      <p className="muted small">{t('Your own spending, the recurring bills Kept logged, caps past 80% and open questions. Sent in the evening, after the week or month ends, and not when there is nothing to tell.')}</p>
+      <label className="check"><input type="checkbox" checked={on.weekly_summary} disabled={busy} onChange={(e) => toggle('weekly_summary', e.target.checked)} /> {t('Weekly, on Monday')}</label>
+      <label className="check"><input type="checkbox" checked={on.monthly_summary} disabled={busy} onChange={(e) => toggle('monthly_summary', e.target.checked)} /> {t('Monthly, on the 1st')}</label>
+      {error && <p className="error">{error}</p>}
+    </section>
   )
 }
 
