@@ -20,7 +20,7 @@ flowchart LR
         direction TB
         MCP["MCP server<br/>tools, playbook"]
         API["REST API<br/>auth, validation, matching"]
-        Sched["Scheduler<br/>repeats, updates"]
+        Sched["Scheduler<br/>repeats, updates, summary emails"]
         DB[("PostgreSQL")]
         MCP --> API
         API --> DB
@@ -66,6 +66,7 @@ erDiagram
     USERS ||--o{ WATCHES : watches
     USERS ||--o{ CAPS : sets
     USERS ||--o{ NOTES : writes
+    USERS ||--o{ SUMMARY_EMAILS : "was sent"
     TRANSACTIONS ||--|{ LINE_ITEMS : "split into"
     TRANSACTIONS ||--o{ SOURCES : "read from"
     REPEATS |o--o{ TRANSACTIONS : creates
@@ -149,6 +150,11 @@ erDiagram
         uuid id PK
         uuid user_id FK
     }
+    SUMMARY_EMAILS {
+        uuid user_id PK
+        string kind PK
+        string period PK
+    }
 ```
 
 Every table also carries `household_id` for [row-level security](#4-security), left out above except where it is the only link. A subcategory belongs to its parent by `path` ("Groceries/Alcohol" under "Groceries"). The OAuth tables, `oauth_models`, `oauth_keys`, `sign_in_codes` and `sign_in_requests` ([§5.4](#54-connecting-an-assistant)), link to nothing.
@@ -173,7 +179,9 @@ Every table also carries `household_id` for [row-level security](#4-security), l
 | `email`        | String | Yes      | Sign-in for the web UI and OAuth2.                           |
 | `role`         | String | Yes      | `owner` or `member`. Owners invite and remove members.       |
 | `introduced_at` | Timestamp | No    | When the agent first introduced Kept to this member. Empty = run the introduction. |
-| `language`     | String | No       | `en` or `ru`, set in Settings → Profile or at sign-up. Empty = the browser's. |
+| `language`     | String | No       | `en` or `ru`: at sign-up or when joining by invite, the one the browser names, if any; then changed in Settings → Profile. Empty = the browser's. |
+| `weekly_summary`, `monthly_summary` | Boolean | Yes | The [summary emails](VISION.md#summary-emails) the member chose. Both false at first. |
+| `unsubscribe_token` | UUID | Yes  | Random, in every summary's unsubscribe link, which works signed out (§4). |
 
 **API Keys** (any number per user)
 
@@ -339,6 +347,19 @@ Time zones: every timestamp is stored in UTC, and each transaction also keeps th
 | `created_via` | String   | No       | As on a transaction.                                             |
 | `created_at` | Timestamp | Yes      |                                                                  |
 
+**Summary Emails** (one per member, kind and period the scheduler handled)
+
+| Field        | Type      | Required | Notes                                                            |
+| ------------ | --------- | -------- | ---------------------------------------------------------------- |
+| `user_id`    | UUID      | Yes      |                                                                  |
+| `kind`       | String    | Yes      | `week` or `month`.                                               |
+| `period`     | String    | Yes      | The Monday the week starts on (`2026-11-23`) or the month (`2026-11`). |
+| `status`     | String    | Yes      | `empty` (nothing to tell, no email), `sending`, `sent` or `failed`. |
+| `attempts`   | Integer   | Yes      | Sends so far; a failed summary is tried again up to 4 times in all. |
+| `claimed_at` | Timestamp | Yes      | The last claim; one `sending` for 10 minutes is claimed again.   |
+| `payload`    | JSON      | No       | The email the first claim built, sent again as is by a retry.    |
+| `created_at` | Timestamp | Yes      |                                                                  |
+
 ## 3. REST API
 
 Every endpoint, with its parameters and its request and response bodies, is in `docs/openapi.json`, generated from the schemas in `src/api` (§6).
@@ -429,11 +450,13 @@ Each household member gets their own API key or OAuth2 login. The ledger sets `s
 
 API keys look like `kept_…` and only their SHA-256 hash is stored. Members created by an invite get their first key when they accept it.
 
+A summary email's unsubscribe link, `/unsubscribe/<token>/<week|month>`, works signed out: the member's random `unsubscribe_token` names them, and it can only turn summaries off. Opening it asks before turning anything off, since mail scanners open links on their own; the `List-Unsubscribe-Post` header lets a mail app post to it directly (RFC 8058).
+
 Invites are emails from Kept carrying the household's and inviter's names, so a household may send at most 10 an hour and 30 a day (`src/domain/throttle.ts`). An email that already has an account is invited like any other and gets an email saying it can't join, so the answer never reveals who has an account.
 
 Each IP address may make a limited number of requests to each group of endpoints (`src/domain/requestLimits.ts`). They are counted in memory before authentication, so a refused request costs no database query; it gets 429 with `Retry-After`. Assistants call the token, registration and MCP endpoints from their makers' servers, where many households share a few addresses, so those limits are wide; the sign-in pages open in one person's browser and get narrow ones. The counts start over when the server restarts.
 
-PostgreSQL row-level security keeps every query to the caller's household; the code filters by member within it. Every household-scoped table has a policy that admits only rows whose `household_id` matches the `app.household_id` setting, and each request runs in a transaction that sets it from the authenticated identity with `set_config(..., true)`. The server connects as a role that doesn't own the tables and has no `BYPASSRLS`, so a query returns nothing from another household. The server refuses to start when `DATABASE_URL`'s role is a superuser, has `BYPASSRLS` or owns the tables. `SECURITY DEFINER` functions run as the table owner for lookups made before the household is known: loading the caller behind a key or an access token in one query, finding an invite by its token, checking whether an email has an account, and listing repeats due across households for the scheduler. A key's `last_used_at` is written at most every five minutes, so most requests don't write.
+PostgreSQL row-level security keeps every query to the caller's household; the code filters by member within it. Every household-scoped table has a policy that admits only rows whose `household_id` matches the `app.household_id` setting, and each request runs in a transaction that sets it from the authenticated identity with `set_config(..., true)`. The server connects as a role that doesn't own the tables and has no `BYPASSRLS`, so a query returns nothing from another household. The server refuses to start when `DATABASE_URL`'s role is a superuser, has `BYPASSRLS` or owns the tables. `SECURITY DEFINER` functions run as the table owner for lookups made before the household is known: loading the caller behind a key or an access token in one query, finding an invite by its token, checking whether an email has an account, listing repeats due and members who chose a summary email across households for the scheduler, and turning a summary off from its unsubscribe link. A key's `last_used_at` is written at most every five minutes, so most requests don't write.
 
 ## 5. MCP Server
 
@@ -555,6 +578,6 @@ An assistant keeps the tool list it fetched when it connected, for as long as it
 - **Privacy page:** server-rendered at `/privacy` from `src/http/privacy.ts` in the visitor's language, with no scripts, and linked from the landing and sign-in pages. A change to what Kept collects, its providers, log retention or backups changes that text in the same commit.
 - **Logs and backups:** `deploy/deploy.sh` installs `deploy/kept-logs`, a cron job that clears the containers' Docker logs on the 1st and 16th of each month. DigitalOcean backs up the server's disk.
 - **One look:** the web app, the landing page and the sign-in pages load `/app/site.css` (`web/public/site.css`): the palette in light and dark, base elements, the header bar and its menus, and the per-month chart. The server pages share one header (`src/http/siteHeader.ts`).
-- **Scheduler:** every 15 minutes (`SCHEDULER_INTERVAL_MS`) the server creates due repeats, each on its owner's local date, and deletes expired sign-in state (§5.4).
+- **Scheduler:** every 15 minutes (`SCHEDULER_INTERVAL_MS`) the server creates due repeats, each on its owner's local date, sends the [summary emails](VISION.md#summary-emails) that are due, and deletes expired sign-in state (§5.4). A summary is due for 24 hours from 20:00 local time on its send day (`src/domain/summaryEmail.ts`), so a server down at 20:00 still sends it. Each period is claimed as `sending` in one statement and committed before the email goes out, so two runs at once can't both claim it and no transaction waits on Resend, which gets 10 seconds. Each summary carries an idempotency key for its member and period, so Resend delivers it once even when a send that timed out is tried again. Six go out at a time, spaced to 8 a second, under Resend's 10 a second per team, and a run still going when the next is due finishes before another starts. A retry sends the email the first claim built, so the key always meets the same body. A failed send is marked `failed` and tried again on the next run while still due, 4 sends in all, so an address Resend keeps refusing isn't retried all day; a send Resend turns away for going too fast doesn't count. One still `sending` 10 minutes after its claim was cut off by a crash and is claimed again. On shutdown the scheduler claims nothing more and waits for the sends in flight.
 - **Health and version:** `GET /health` answers `{"ok": true, "version": "<commit>"}` without a key. The version is the deployed commit, passed into the image build by `deploy/deploy.sh` (`src/version.ts`; `dev` elsewhere); it is also the MCP server's version and shows at the bottom of Settings. A deploy waits until `/health` reports the new commit.
 - **Indexes** follow the lookups by member and by cost center, checked with `EXPLAIN ANALYZE` against a household with five years of purchases. Row-level security hides how many rows a household has from the planner, so an index that looks harmless can pick a worse plan: `line_items(category_id)` made yearly reports several times slower and is left out.

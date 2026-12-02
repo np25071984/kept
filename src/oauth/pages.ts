@@ -12,8 +12,8 @@ export function escape(value: string): string {
 }
 
 // The palette, header and language menu come from /app/site.css and siteHeader, as on the landing page and in the
-// web app; the form sits in a card narrow enough to read on a phone.
-function layout(lang: Language, title: string, body: string): string {
+// web app; the form sits in a card narrow enough to read on a phone. The unsubscribe pages use it too.
+export function layout(lang: Language, title: string, body: string): string {
   return `<!doctype html>
 <html lang="${lang}">
 <head>

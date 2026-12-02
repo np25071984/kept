@@ -23,6 +23,8 @@ services:
       args:
         KEPT_REVISION: ${KEPT_REVISION:-dev}
     restart: unless-stopped
+    # Room on shutdown for the summary emails in flight, each given 10 seconds by Resend's timeout.
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy

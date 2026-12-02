@@ -7,6 +7,8 @@ import { isTimeZone, todayIn } from '../domain/dates.js'
 import { isLanguage, SEED_CATEGORIES_RU, type Language } from '../domain/language.js'
 import { INVITE_WINDOW_MS, inviteAllowed } from '../domain/throttle.js'
 import { SEED_CATEGORIES, SETUP_STEPS, STEP_STATES, initialSetup, nextStep, startPath, type SetupState } from '../domain/setup.js'
+import type { SpendingSummary } from '../domain/summaryEmail.js'
+import type { SummaryLinks } from '../mail/templates.js'
 import type { Caller } from './caller.js'
 import { ApiError, conflict, forbidden, invalid, notFound, tooMany } from './errors.js'
 
@@ -63,7 +65,7 @@ export async function authenticate(db: Db, key: string): Promise<Caller | null> 
 }
 
 // A household created at sign-in by a verified email with no account and no invite (VISION.md §3.6, "One way in").
-export async function createHouseholdForEmail(db: Db, input: { name: string; currency: string; timezone: string; owner_name: string; email: string; language?: Language }) {
+export async function createHouseholdForEmail(db: Db, input: { name: string; currency: string; timezone: string; owner_name: string; email: string; language?: Language | null }) {
   const currency = validateCurrency(input.currency)
   const timezone = validateTimeZone(input.timezone)
   const name = input.name.trim()
@@ -92,9 +94,9 @@ export async function callerFor(db: Db, userId: string): Promise<Caller | null> 
 // `start` says where the agent's conversation begins; `today` is the household's local date.
 export async function getSetup(tx: Tx, caller: Caller, now = new Date()) {
   const household = await tx.selectFrom('households').select(['name', 'currency', 'timezone', 'setup']).executeTakeFirstOrThrow()
-  const user = await tx.selectFrom('users').select(['name', 'email', 'introduced_at', 'role', 'language']).where('id', '=', caller.user_id).executeTakeFirstOrThrow()
+  const user = await tx.selectFrom('users').select(['name', 'email', 'introduced_at', 'role', 'language', 'weekly_summary', 'monthly_summary']).where('id', '=', caller.user_id).executeTakeFirstOrThrow()
   const setup = { ...initialSetup(), ...household.setup } as SetupState
-  const you = { name: user.name, email: user.email, introduced: user.introduced_at != null, role: user.role, language: isLanguage(user.language) ? user.language : null }
+  const you = { name: user.name, email: user.email, introduced: user.introduced_at != null, role: user.role, language: isLanguage(user.language) ? user.language : null, weekly_summary: user.weekly_summary, monthly_summary: user.monthly_summary }
   return {
     household: { name: household.name, currency: household.currency, currency_locked: await hasPurchases(tx), timezone: household.timezone, steps: setup, next_step: nextStep(setup) },
     you,
@@ -120,6 +122,8 @@ export async function updateMe(tx: Tx, caller: Caller, patch: z.infer<typeof api
     if (patch.language !== null && !isLanguage(patch.language)) throw invalid('invalid_language', 'Language is en or ru.')
     await tx.updateTable('users').set({ language: patch.language }).where('id', '=', caller.user_id).execute()
   }
+  if (patch.weekly_summary !== undefined) await tx.updateTable('users').set({ weekly_summary: patch.weekly_summary }).where('id', '=', caller.user_id).execute()
+  if (patch.monthly_summary !== undefined) await tx.updateTable('users').set({ monthly_summary: patch.monthly_summary }).where('id', '=', caller.user_id).execute()
   if (patch.name !== undefined) {
     const name = patch.name.trim()
     if (!name) throw invalid('invalid_name', 'Enter your name.')
@@ -169,7 +173,14 @@ export interface Mailer {
   sendSignInCode(input: { to: string; code: string; link: string; language?: Language }): Promise<void>
   // Sent after a deletion commits: the proof of it, and the alarm if the member didn't do it.
   sendAccountDeleted(input: { to: string; by: 'self' | 'owner'; language?: Language }): Promise<void>
+  // `key` names the member's summary for one period; the mailer delivers it once.
+  sendSummary(input: SummarySend): Promise<void>
 }
+
+export interface SummarySend { to: string; key: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }
+
+// Thrown by a mailer when the provider asks it to slow down: nothing was sent, and the send doesn't count as an attempt.
+export class MailRateLimited extends Error {}
 
 // An email that already has an account gets an invite too, so the answer never reveals who has one (VISION.md §3.6).
 export async function createInvite(tx: Tx, caller: Caller, email: string, mailer: Mailer, publicUrl: string, now = new Date()) {
@@ -208,20 +219,21 @@ export async function deleteInvite(tx: Tx, caller: Caller, id: string) {
 }
 
 // The invite link's token signs the new member in once; they join as a member and get their first API key.
-export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>) {
+export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>, language: Language | null) {
   const found = await sql<{ id: string; household_id: string; email: string; expires_at: Date; accepted_at: Date | null }>`select * from kept_find_invite(${hashSecret(input.token)})`.execute(db)
   const invite = found.rows[0]
   if (!invite || invite.accepted_at || invite.expires_at < new Date() || (await emailTaken(db, invite.email))) throw new ApiError(410, 'invite_invalid', 'This invite link is invalid, used or expired.')
   return inHousehold(db, invite.household_id, async (tx) => {
-    const userId = await joinHousehold(tx, invite, input.name)
+    const userId = await joinHousehold(tx, invite, input.name, language)
     const key = await issueApiKey(tx, invite.household_id, userId, 'First key')
     return { user_id: userId, api_key: key.key }
   })
 }
 
-// Creates the invited member and marks the invite used. Runs inside the invite's household.
-export async function joinHousehold(tx: Tx, invite: { id: string; household_id: string; email: string }, name: string): Promise<string> {
-  const user = await tx.insertInto('users').values({ household_id: invite.household_id, name: name.trim(), email: invite.email, role: 'member' }).returning('id').executeTakeFirstOrThrow()
+// Creates the invited member, in the language their browser named if any, and marks the invite used. Runs inside the
+// invite's household.
+export async function joinHousehold(tx: Tx, invite: { id: string; household_id: string; email: string }, name: string, language: Language | null): Promise<string> {
+  const user = await tx.insertInto('users').values({ household_id: invite.household_id, name: name.trim(), email: invite.email, role: 'member', language }).returning('id').executeTakeFirstOrThrow()
   await tx.updateTable('invites').set({ accepted_at: new Date() }).where('id', '=', invite.id).execute()
   return user.id
 }

@@ -1,4 +1,5 @@
 import type { Mailer } from '../ledger/households.js'
+import { summaryEmail } from './templates.js'
 
 // Writes emails to the log instead of sending them, when no email provider is configured (DEVELOPMENT.md).
 export function logMailer(log: (message: string) => void = console.log): Mailer {
@@ -14,6 +15,9 @@ export function logMailer(log: (message: string) => void = console.log): Mailer 
     },
     async sendAccountDeleted({ to, by }) {
       log(`Account deleted for ${to}, by ${by === 'self' ? 'its member' : 'an owner'}.`)
+    },
+    async sendSummary({ to, summary, currency, links, language }) {
+      log(`Summary for ${to}:\n${summaryEmail(summary, currency, links, language).text}`)
     },
   }
 }

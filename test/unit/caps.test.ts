@@ -5,6 +5,9 @@ describe('caps', () => {
   it('covers the calendar month or year', () => {
     expect(capRange('month', '2026-02-10')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
     expect(capRange('year', '2026-10-29')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+    // As the cap stood on a past day: nothing after it counts.
+    expect(capRange('month', '2026-11-29', '2026-11-29')).toEqual({ from: '2026-11-01', to: '2026-11-29' })
+    expect(capRange('year', '2026-11-30', '2026-11-30')).toEqual({ from: '2026-01-01', to: '2026-11-30' })
   })
 
   it('is close from 80% and over past the amount', () => {

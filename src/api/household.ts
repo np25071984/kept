@@ -11,7 +11,12 @@ export const SetupPatch = z.object({
   introduced: z.literal(true).optional().describe('The caller has been introduced to Kept.'),
 })
 
-export const MePatch = z.object({ name: Name.optional(), language: z.enum(['en', 'ru']).nullish() })
+export const MePatch = z.object({
+  name: Name.optional(),
+  language: z.enum(['en', 'ru']).nullish(),
+  weekly_summary: z.boolean().optional().describe('Email the caller a summary of their week every Monday evening.'),
+  monthly_summary: z.boolean().optional().describe('Email the caller a summary of their month on the evening of the 1st.'),
+})
 export const DeleteMe = z.object({ confirm_email: z.string().describe('The account\'s email, typed by the member to confirm.') })
 export const MemberPatch = z.object({ role: z.enum(['owner', 'member']) })
 export const InviteBody = z.object({ email: z.email() })
@@ -28,7 +33,7 @@ export const Setup = z.object({
     steps: z.object({ basics: Step, cost_centers: Step, categories: Step, watch: Step, invite: Step }),
     next_step: z.enum(['basics', 'cost_centers', 'categories', 'watch', 'invite']).nullable(),
   }),
-  you: z.object({ name: z.string(), email: z.string(), introduced: z.boolean(), role: MemberPatch.shape.role, language: MePatch.shape.language.unwrap() }),
+  you: z.object({ name: z.string(), email: z.string(), introduced: z.boolean(), role: MemberPatch.shape.role, language: MePatch.shape.language.unwrap(), weekly_summary: z.boolean(), monthly_summary: z.boolean() }),
   start: z.enum(['first_member', 'new_member', 'resume', 'done']).describe('Where the agent\'s conversation begins.'),
   today: z.string().describe('The household\'s local date.'),
 })

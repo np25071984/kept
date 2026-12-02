@@ -1,4 +1,6 @@
 import type { Language } from '../domain/language.js'
+import { formatAmount } from '../domain/money.js'
+import type { SpendingSummary } from '../domain/summaryEmail.js'
 import { tr } from '../i18n.js'
 
 // The emails Kept sends: subject, plain text and HTML. Pure, so their wording is unit-tested (IMPLEMENTATION.md §5.4).
@@ -73,4 +75,91 @@ export function accountDeletedEmail(by: 'self' | 'owner', lang: Language = 'en')
     html: layout(lang, `<p>${escape(what)} ${escape(backups)}</p>
 <p style="color:#6b6b66">${escape(contact)}</p>`),
   }
+}
+
+export interface SummaryLinks {
+  // The web app, e.g. https://kept-ledger.com/app
+  app: string
+  unsubscribe: string
+}
+
+function locale(lang: Language): string {
+  return lang === 'ru' ? 'ru-RU' : 'en-US'
+}
+
+function utc(date: string): Date {
+  return new Date(`${date}T00:00:00Z`)
+}
+
+// "Nov 23 – 29, 2026" or "November 2026".
+export function periodName(period: SpendingSummary['period'], lang: Language): string {
+  if (period.kind === 'month') return new Intl.DateTimeFormat(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utc(period.from))
+  return new Intl.DateTimeFormat(locale(lang), { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).formatRange(utc(period.from), utc(period.to))
+}
+
+function shortDate(date: string, lang: Language): string {
+  return new Intl.DateTimeFormat(locale(lang), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(utc(date))
+}
+
+function questionsLine(n: number, lang: Language): string {
+  if (lang === 'ru') {
+    const form = new Intl.PluralRules('ru').select(n)
+    const word = form === 'one' ? 'вопрос ждёт' : form === 'few' ? 'вопроса ждут' : 'вопросов ждут'
+    return `${n} ${word} вашего ответа.`
+  }
+  return n === 1 ? '1 question is waiting for you.' : `${n} questions are waiting for you.`
+}
+
+// The weekly or monthly summary (VISION.md §4.C, "Summary emails"): the member's own spending, then what needs them.
+export function summaryEmail(summary: SpendingSummary, currency: string, links: SummaryLinks, lang: Language = 'en'): Email {
+  const money = (cents: number) => formatAmount(cents, currency, lang)
+  const week = summary.period.kind === 'week'
+  const name = periodName(summary.period, lang)
+  const subject = week
+    ? tr(lang, 'Your week in Kept: {amount}', { amount: money(summary.total) })
+    : tr(lang, 'Your {month} in Kept: {amount}', { month: new Intl.DateTimeFormat(locale(lang), { month: 'long', timeZone: 'UTC' }).format(utc(summary.period.from)), amount: money(summary.total) })
+  const spent = summary.total === 0 ? tr(lang, "You didn't log any purchases.") : tr(lang, 'You spent {amount}.', { amount: money(summary.total) })
+  const before = tr(lang, 'the month before')
+  const diff = summary.total - (summary.previous ?? 0)
+  const change = !summary.previous || summary.total === 0 ? null
+    : diff === 0 ? tr(lang, 'The same as {before}.', { before })
+    : tr(lang, diff > 0 ? '{amount} more than {before}.' : '{amount} less than {before}.', { amount: money(Math.abs(diff)), before })
+  const categories = [...summary.categories.map((c) => [c.name, money(c.amount)] as const), ...(summary.rest !== 0 ? [[tr(lang, 'Everything else'), money(summary.rest)] as const] : [])]
+  const recurring = summary.recurring.map((r) => tr(lang, '{merchant}, {amount}, {date}', { merchant: r.merchant, amount: money(r.amount), date: shortDate(r.date, lang) }))
+  const caps = summary.caps.map((c) => tr(lang, c.over
+    ? (c.period === 'month' ? '{name}: {spent}, over the {amount} monthly cap' : '{name}: {spent}, over the {amount} yearly cap')
+    : (c.period === 'month' ? '{name}: {spent} of the {amount} monthly cap' : '{name}: {spent} of the {amount} yearly cap'),
+  { name: c.name, spent: money(c.spent), amount: money(c.amount) }))
+  const questions = summary.questions > 0 ? questionsLine(summary.questions, lang) : null
+  const reason = tr(lang, week ? 'You get this because you turned on the weekly summary in Settings → Profile.' : 'You get this because you turned on the monthly summary in Settings → Profile.')
+  const unsubscribe = tr(lang, 'Unsubscribe')
+  const reports = `${links.app}/reports/mine`
+  const notifications = `${links.app}/notifications`
+
+  const text = [
+    name, '', spent, ...(change ? [change] : []),
+    ...(categories.length ? ['', ...categories.map(([k, v]) => `${k}: ${v}`)] : []),
+    ...(recurring.length ? ['', tr(lang, 'Recurring bills logged'), ...recurring.map((r) => `- ${r}`)] : []),
+    ...(caps.length ? ['', tr(lang, 'Caps'), ...caps.map((c) => `- ${c}`)] : []),
+    ...(questions ? ['', questions, notifications] : []),
+    '', tr(lang, 'Your reports: {link}', { link: reports }),
+    '', reason, `${unsubscribe}: ${links.unsubscribe}`,
+  ].join('\n')
+
+  const link = (href: string, label: string) => `<a href="${escape(href)}" style="color:#2f6b4f">${escape(label)}</a>`
+  const heading = (label: string) => `<p style="font-weight:600;margin:20px 0 6px">${escape(label)}</p>`
+  const list = (items: string[]) => `<ul style="margin:0;padding-left:20px">${items.map((i) => `<li>${escape(i)}</li>`).join('')}</ul>`
+  const table = categories.length
+    ? `<table style="width:100%;border-collapse:collapse;margin-top:12px">${categories.map(([k, v]) => `<tr><td style="padding:4px 0;border-top:1px solid #e6e6e0">${escape(k)}</td><td style="padding:4px 0;border-top:1px solid #e6e6e0;text-align:right;white-space:nowrap">${escape(v)}</td></tr>`).join('')}</table>`
+    : ''
+  const html = layout(lang, `<p style="color:#6b6b66;margin:0">${escape(name)}</p>
+<p style="font-size:22px;font-weight:700;margin:4px 0">${escape(spent)}</p>
+${change ? `<p style="color:#6b6b66;margin:0">${escape(change)}</p>` : ''}
+${table}
+${recurring.length ? heading(tr(lang, 'Recurring bills logged')) + list(recurring) : ''}
+${caps.length ? heading(tr(lang, 'Caps')) + list(caps) : ''}
+${questions ? `<p style="margin-top:20px">${escape(questions)} ${link(notifications, tr(lang, 'Answer them'))}</p>` : ''}
+<p style="margin-top:20px">${link(reports, tr(lang, 'See your reports'))}</p>
+<p style="color:#6b6b66;font-size:13px;margin-top:28px">${escape(reason)} ${link(links.unsubscribe, unsubscribe)}</p>`)
+  return { subject, text, html }
 }

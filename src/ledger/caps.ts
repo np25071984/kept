@@ -2,7 +2,7 @@ import type { z } from 'zod'
 import type * as api from '../api/ledger.js'
 import type { Tx } from '../db/db.js'
 import { capRange, capState, type CapPeriod } from '../domain/caps.js'
-import { todayIn } from '../domain/dates.js'
+import { todayIn, type LocalDate } from '../domain/dates.js'
 import { fromCents, numericToCents, toCents } from '../domain/money.js'
 import type { Caller } from './caller.js'
 import { checkAmounts, invalid, notFound } from './errors.js'
@@ -28,18 +28,20 @@ async function loadRows(tx: Tx, caller: Caller): Promise<Row[]> {
 }
 
 // Cents spent per cap key this period: own purchases, private included; a category counts its subcategories.
-async function spending(tx: Tx, caller: Caller, period: CapPeriod, now: Date): Promise<(row: Row) => number> {
-  const range = capRange(period, todayIn(caller.timezone, now))
+async function spending(tx: Tx, caller: Caller, period: CapPeriod, today: LocalDate, until: LocalDate | undefined, now: Date): Promise<(row: Row) => number> {
+  const range = capRange(period, today, until)
   const [byCategory, byCenter] = await Promise.all(['category', 'cost_center'].map((group_by) =>
     getSummary(tx, caller, { ...range, group_by: group_by as 'category' | 'cost_center', period: 'total', scope: 'me' }, now)))
   const find = (rows: { key: string; amount: number }[], key: string) => toCents(rows.find((r) => r.key.toLowerCase() === key.toLowerCase())?.amount ?? 0)
   return (row) => (row.category ? find(byCategory!.totals, row.category) : find(byCenter!.totals, row.cost_center!))
 }
 
-export async function listCaps(tx: Tx, caller: Caller, now = new Date()): Promise<CapView[]> {
+// `today` picks the month and year, and `until` ends them early: a summary email reads the caps as they stood on the
+// last day of its period.
+export async function listCaps(tx: Tx, caller: Caller, now = new Date(), today = todayIn(caller.timezone, now), until?: LocalDate): Promise<CapView[]> {
   const rows = await loadRows(tx, caller)
   if (rows.length === 0) return []
-  const spent = { month: await spending(tx, caller, 'month', now), year: rows.some((r) => r.period === 'year') ? await spending(tx, caller, 'year', now) : () => 0 }
+  const spent = { month: await spending(tx, caller, 'month', today, until, now), year: rows.some((r) => r.period === 'year') ? await spending(tx, caller, 'year', today, until, now) : () => 0 }
   return rows.map((r) => {
     const s = spent[r.period](r)
     return { ...r, amount: fromCents(r.amount), spent: fromCents(s), state: capState(s, r.amount) }

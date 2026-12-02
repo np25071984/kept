@@ -5982,6 +5982,12 @@
                             "en",
                             "ru"
                           ]
+                        },
+                        "weekly_summary": {
+                          "type": "boolean"
+                        },
+                        "monthly_summary": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -5989,7 +5995,9 @@
                         "email",
                         "introduced",
                         "role",
-                        "language"
+                        "language",
+                        "weekly_summary",
+                        "monthly_summary"
                       ],
                       "additionalProperties": false
                     },
@@ -6216,6 +6224,12 @@
                             "en",
                             "ru"
                           ]
+                        },
+                        "weekly_summary": {
+                          "type": "boolean"
+                        },
+                        "monthly_summary": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -6223,7 +6237,9 @@
                         "email",
                         "introduced",
                         "role",
-                        "language"
+                        "language",
+                        "weekly_summary",
+                        "monthly_summary"
                       ],
                       "additionalProperties": false
                     },
@@ -6278,7 +6294,7 @@
     },
     "/api/v1/me": {
       "patch": {
-        "summary": "Change the caller's own name or language. Returns the setup.",
+        "summary": "Change the caller's own name, language or summary emails. Returns the setup.",
         "tags": [
           "setup"
         ],
@@ -6300,6 +6316,14 @@
                       "en",
                       "ru"
                     ]
+                  },
+                  "weekly_summary": {
+                    "description": "Email the caller a summary of their week every Monday evening.",
+                    "type": "boolean"
+                  },
+                  "monthly_summary": {
+                    "description": "Email the caller a summary of their month on the evening of the 1st.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -6431,6 +6455,12 @@
                             "en",
                             "ru"
                           ]
+                        },
+                        "weekly_summary": {
+                          "type": "boolean"
+                        },
+                        "monthly_summary": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -6438,7 +6468,9 @@
                         "email",
                         "introduced",
                         "role",
-                        "language"
+                        "language",
+                        "weekly_summary",
+                        "monthly_summary"
                       ],
                       "additionalProperties": false
                     },

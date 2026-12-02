@@ -1,13 +1,20 @@
 import type { FastifyInstance } from 'fastify'
-import { isLanguage, pickLanguage, type Language } from '../domain/language.js'
+import { isLanguage, pickLanguage, statedLanguage, type Language } from '../domain/language.js'
 
 // The language of a signed-out page: the cookie the switch sets, else the browser's (VISION.md §4.C).
 
 export const LANGUAGE_COOKIE = 'kept_lang'
 
+const cookieLanguage = (cookie: string | undefined) => cookie?.split(/;\s*/).find((c) => c.startsWith(`${LANGUAGE_COOKIE}=`))?.split('=')[1]
+const header = (accept: string | string[] | undefined) => (Array.isArray(accept) ? accept[0] : accept)
+
 export function requestLanguage(cookie: string | undefined, accept: string | string[] | undefined): Language {
-  const saved = cookie?.split(/;\s*/).find((c) => c.startsWith(`${LANGUAGE_COOKIE}=`))?.split('=')[1]
-  return pickLanguage(undefined, saved, Array.isArray(accept) ? accept[0] : accept)
+  return pickLanguage(undefined, cookieLanguage(cookie), header(accept))
+}
+
+// The language to save on a new account: null when the request names none.
+export function requestStatedLanguage(cookie: string | undefined, accept: string | string[] | undefined): Language | null {
+  return statedLanguage(cookieLanguage(cookie), header(accept))
 }
 
 // The switch under every sign-in page: sets the cookie and goes back to the page it was on.
