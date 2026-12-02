@@ -1,7 +1,9 @@
 import type { Mailer } from '../ledger/households.js'
 import { accountDeletedEmail, inviteEmail, inviteToMemberEmail, signInCodeEmail, summaryEmail, type Email } from './templates.js'
 
-// Sends Kept's email through Resend's HTTP API (IMPLEMENTATION.md §6).
+// Sends Kept's email through Resend's HTTP API (IMPLEMENTATION.md §6). A send that takes longer than the timeout fails.
+
+const TIMEOUT_MS = 10_000
 
 export function resendMailer(input: { apiKey: string; from: string; fetch?: typeof fetch }): Mailer {
   // `headers` carries List-Unsubscribe on a summary, so mail apps show their own unsubscribe button (RFC 8058).
@@ -9,6 +11,7 @@ export function resendMailer(input: { apiKey: string; from: string; fetch?: type
     const response = await (input.fetch ?? fetch)('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${input.apiKey}`, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       body: JSON.stringify({ from: input.from, to: [to], subject: email.subject, text: email.text, html: email.html, ...(headers && { headers }) }),
     })
     if (!response.ok) throw new Error(`Resend refused the email (${response.status}): ${(await response.text()).slice(0, 200)}`)

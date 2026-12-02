@@ -9,7 +9,9 @@ describe('limitFor', () => {
     expect(limitFor('POST', '/oauth/revoke')?.bucket).toBe('token')
     expect(limitFor('GET', '/oauth/authorize?client_id=x&scope=kept')?.bucket).toBe('authorize')
     expect(limitFor('POST', '/oauth/interaction/abc/email')?.bucket).toBe('signin')
-    expect(limitFor('POST', '/unsubscribe/abc/week')?.bucket).toBe('unsubscribe')
+    expect(limitFor('GET', '/unsubscribe/abc/week')).toMatchObject({ bucket: 'unsubscribe-page', max: 30 })
+    // Gmail and others post one-click unsubscribes from a few shared addresses.
+    expect(limitFor('POST', '/unsubscribe/abc/week')).toMatchObject({ bucket: 'unsubscribe', max: 3000 })
     expect(limitFor('POST', '/mcp')?.bucket).toBe('api')
     expect(limitFor('GET', '/api/v1/transactions?limit=5')?.bucket).toBe('api')
   })

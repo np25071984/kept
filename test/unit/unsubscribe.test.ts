@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { askPage, brokenPage, donePage } from '../../src/http/unsubscribe.js'
+import { askPage, brokenPage, donePage, unsubscribeChoice } from '../../src/http/unsubscribe.js'
+
+describe('unsubscribeChoice', () => {
+  it('turns off the link\'s summary, or both when the page asks for all', () => {
+    expect(unsubscribeChoice('List-Unsubscribe=One-Click', 'week')).toBe('week')
+    expect(unsubscribeChoice('all=1', 'week')).toBe('all')
+    expect(unsubscribeChoice('', 'month')).toBe('month')
+    const multipart = '--b\r\nContent-Disposition: form-data; name="List-Unsubscribe"\r\n\r\nOne-Click\r\n--b--\r\n'
+    expect(unsubscribeChoice(multipart, 'month')).toBe('month')
+  })
+})
 
 describe('unsubscribe pages', () => {
   it('asks before unsubscribing, and offers both only when both are on', () => {

@@ -519,8 +519,8 @@ Every page uses the same palette in light and dark, and stays usable at phone wi
 An assistant can't start a conversation, so a member who hasn't talked to theirs lately never hears what Kept did or needs. Email is the one channel Kept can start. Each member turns on a weekly summary, a monthly one, both or neither in Settings → Profile; both are off at first.
 
 - **When:** at 20:00 in the household's time zone on the first evening after the period: Monday for the week before, the 1st for the month before. The day in between lets late entries arrive, so the numbers are complete.
-- **What:** the member's own spending for the period, private purchases included, with the change from the period before and the largest categories; the recurring bills Kept logged, each listed; caps at 80% or more as they stood at the period's end; and how many open questions wait, linking to Notifications.
-- **When not:** a period with no purchases and no open questions sends nothing.
+- **What:** the member's own spending for the period, private purchases included, with the change from the period before and the largest categories; the recurring bills Kept logged, each listed; caps at 80% or more as they stood at the period's end; and how many open questions about purchases wait (possible duplicates, missing charges, caps passed), linking to Notifications. Connecting an assistant and unused keys stay on Notifications, or a member who logs nothing would get an email every period.
+- **When not:** a period with no purchases and none of those questions sends nothing.
 - **Leaving:** every summary carries an unsubscribe link that works signed out and turns off that summary only, or both, and a header that gives mail apps their own unsubscribe button.
 
 ## 5. Open Source and Hosting

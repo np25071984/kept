@@ -1,6 +1,7 @@
 import { addDays, fromParts, parts, todayIn, type LocalDate } from './dates.js'
 import { capState } from './caps.js'
 import type { Cents } from './money.js'
+import type { QuestionKind } from './questions.js'
 
 // The weekly and monthly summary emails (VISION.md §4.C, "Summary emails"): when one is due and what it says.
 
@@ -79,6 +80,14 @@ export interface SpendingSummary {
   recurring: { merchant: string; amount: Cents; date: LocalDate }[]
   questions: number
   caps: { name: string; amount: Cents; spent: Cents; period: 'month' | 'year'; over: boolean }[]
+}
+
+// The open questions a summary counts: what came up in the member's purchases. Connecting an assistant and an unused
+// key stay on Notifications, or a member who logs nothing would get an email every period.
+const SUMMARY_QUESTIONS: QuestionKind[] = ['duplicate', 'missing_charge', 'cap']
+
+export function summaryQuestions(kinds: QuestionKind[]): number {
+  return kinds.filter((kind) => SUMMARY_QUESTIONS.includes(kind)).length
 }
 
 const TOP_CATEGORIES = 5

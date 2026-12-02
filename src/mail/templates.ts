@@ -124,7 +124,7 @@ export function summaryEmail(summary: SpendingSummary, currency: string, links: 
   const change = summary.previous === 0 || summary.total === 0 ? null
     : diff === 0 ? tr(lang, 'The same as {before}.', { before })
     : tr(lang, diff > 0 ? '{amount} more than {before}.' : '{amount} less than {before}.', { amount: money(Math.abs(diff)), before })
-  const categories = [...summary.categories.map((c) => [c.name, money(c.amount)] as const), ...(summary.rest > 0 ? [[tr(lang, 'Everything else'), money(summary.rest)] as const] : [])]
+  const categories = [...summary.categories.map((c) => [c.name, money(c.amount)] as const), ...(summary.rest !== 0 ? [[tr(lang, 'Everything else'), money(summary.rest)] as const] : [])]
   const recurring = summary.recurring.map((r) => tr(lang, '{merchant}, {amount}, {date}', { merchant: r.merchant, amount: money(r.amount), date: shortDate(r.date, lang) }))
   const caps = summary.caps.map((c) => tr(lang, c.over
     ? (c.period === 'month' ? '{name}: {spent}, over the {amount} monthly cap' : '{name}: {spent}, over the {amount} yearly cap')

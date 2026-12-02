@@ -20,6 +20,9 @@ describe('summary emails', () => {
     expect((await sam.post('/api/v1/transactions', { date: '2026-11-24', amount: 30, merchant: 'Bodega', category: 'Other' })).status).toBe(201)
     expect((await sam.post('/api/v1/transactions', { date: '2026-11-17', amount: 20, merchant: 'Bodega', category: 'Other' })).status).toBe(201)
     expect((await alex.post('/api/v1/transactions', { date: '2026-11-25', amount: 500, merchant: 'Hidden', category: 'Other' })).status).toBe(201)
+    // After the week: it must not count toward the cap the weekly email shows.
+    expect((await sam.post('/api/v1/caps', { category: 'Other', amount: 100, period: 'month' })).status).toBe(201)
+    expect((await sam.post('/api/v1/transactions', { date: '2026-11-30', amount: 90, merchant: 'Late', category: 'Other' })).status).toBe(201)
     // A member in another household who chose the summary but logged nothing that week.
     await client(h, (await newHousehold(h, 'The Quiet Ones')).api_key).patch('/api/v1/me', { weekly_summary: true })
   })
@@ -42,6 +45,8 @@ describe('summary emails', () => {
     const [email] = h.summaries
     expect(email!.to).toMatch(/^owner-/)
     expect(email!.summary).toMatchObject({ period: { kind: 'week', key: '2026-11-23' }, total: 3000, previous: 2000 })
+    // $50 of the $100 cap by Nov 29: under 80%, so not listed.
+    expect(email!.summary.caps).toEqual([])
     expect(email!.links.unsubscribe).toMatch(/^https:\/\/kept\.test\/unsubscribe\/[0-9a-f-]{36}\/week$/)
     expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', new Date(MONDAY_EVENING.getTime() + 15 * 60_000))).sent).toBe(0)
     expect(h.summaries).toHaveLength(1)
@@ -54,9 +59,12 @@ describe('summary emails', () => {
     const failed = await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING)
     expect(failed.sent).toBe(0)
     expect(failed.failed).toHaveLength(1)
+    const status = () => h.owner.selectFrom('summary_emails').select('status').where('period', '=', '2026-11-23').where('status', '!=', 'empty').orderBy('created_at').execute()
+    expect((await status()).map((r) => r.status)).toEqual(['sent', 'failed'])
     h.mailer.sendSummary = send
     expect((await sendDueSummaries(h.db, h.mailer, 'https://kept.test', MONDAY_EVENING)).sent).toBe(1)
     expect(h.summaries.at(-1)!.summary.total).toBe(50000)
+    expect((await status()).map((r) => r.status)).toEqual(['sent', 'sent'])
   })
 
   it('unsubscribes from the link, signed out', async () => {

@@ -7,11 +7,13 @@ export type CapPeriod = 'month' | 'year'
 
 const CLOSE_SHARE = 0.8
 
-export function capRange(period: CapPeriod, today: LocalDate): { from: LocalDate; to: LocalDate } {
+// The cap's month or year around `today`; `until` ends it early, for a cap as it stood on a past day.
+export function capRange(period: CapPeriod, today: LocalDate, until?: LocalDate): { from: LocalDate; to: LocalDate } {
   const { year, month } = parts(today)
-  return period === 'month'
+  const range = period === 'month'
     ? { from: fromParts(year, month, 1), to: fromParts(year, month, daysInMonth(year, month)) }
     : { from: fromParts(year, 1, 1), to: fromParts(year, 12, 31) }
+  return until && until < range.to ? { ...range, to: until } : range
 }
 
 export type CapState = 'under' | 'close' | 'over'

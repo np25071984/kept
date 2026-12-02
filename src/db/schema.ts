@@ -157,7 +157,7 @@ export interface Database {
     user_id: string
     kind: 'week' | 'month'
     period: string
-    sent: boolean
+    status: 'empty' | 'sending' | 'sent' | 'failed'
     created_at: Generated<Date>
   }
   notes: {

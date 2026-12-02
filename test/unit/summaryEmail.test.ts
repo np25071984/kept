@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSummary, dueSummary, periodBefore, previousPeriod, type SummaryInput } from '../../src/domain/summaryEmail.js'
+import { buildSummary, dueSummary, periodBefore, previousPeriod, summaryQuestions, type SummaryInput } from '../../src/domain/summaryEmail.js'
 import { resendMailer } from '../../src/mail/resend.js'
 import { summaryEmail } from '../../src/mail/templates.js'
 
@@ -53,6 +53,13 @@ const input = (over: Partial<SummaryInput> = {}): SummaryInput => ({
   questions: 0,
   caps: [],
   ...over,
+})
+
+describe('summaryQuestions', () => {
+  it('counts what came up in purchases, not connecting or an unused key', () => {
+    expect(summaryQuestions(['connect', 'unused_key'])).toBe(0)
+    expect(summaryQuestions(['duplicate', 'missing_charge', 'cap', 'connect'])).toBe(3)
+  })
 })
 
 describe('buildSummary', () => {
@@ -115,6 +122,12 @@ describe('summaryEmail', () => {
     expect(email.html).toContain('href="https://kept-ledger.com/app/reports/mine"')
   })
 
+  it('shows a leftover of either sign, so the rows add up to the total', () => {
+    const categories = [...Array.from({ length: 6 }, (_, i) => ({ key: `C${i}`, amount: 2000 })), { key: 'Refunds', amount: -5000 }]
+    const email = summaryEmail(buildSummary(input({ categories }))!, 'USD', links)
+    expect(plain(email.text)).toContain('Everything else: -$30.00')
+  })
+
   it('leaves out the change when there is nothing to compare', () => {
     const email = summaryEmail(buildSummary(input({ previous: 0 }))!, 'USD', links)
     expect(email.text).not.toContain('the week before')
@@ -136,8 +149,10 @@ describe('summaryEmail', () => {
 
   it('goes out with one-click unsubscribe headers', async () => {
     const bodies: Record<string, unknown>[] = []
-    const fetch = (async (_url: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return new Response('{}') }) as typeof globalThis.fetch
+    const calls: RequestInit[] = []
+    const fetch = (async (_url: string, init: RequestInit) => { calls.push(init); bodies.push(JSON.parse(String(init.body))); return new Response('{}') }) as typeof globalThis.fetch
     await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch }).sendSummary({ to: 'sam@example.com', summary: buildSummary(input())!, currency: 'USD', links })
+    expect(calls[0]!.signal).toBeInstanceOf(AbortSignal)
     expect(bodies[0]!.headers).toEqual({ 'List-Unsubscribe': `<${links.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' })
   })
 })

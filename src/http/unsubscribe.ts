@@ -44,6 +44,12 @@ export function brokenPage(lang: Language): string {
 <p>${escape(tr(lang, 'Turn summaries off in Settings → Profile instead.'))}</p>`)
 }
 
+// What a POST turns off: the page's second button sends all=1; a mail app's one-click body, form or multipart, names
+// only List-Unsubscribe, which turns off the summary the link is for.
+export function unsubscribeChoice(body: string, kind: Kind): Unsubscribe {
+  return new URLSearchParams(body).get('all') === '1' ? 'all' : kind
+}
+
 export function unsubscribeRoutes(app: App, db: Db) {
   app.register(async (scope) => {
     // Mail apps post "List-Unsubscribe=One-Click" as a form or multipart body; the page's own form posts "all=1".
@@ -74,7 +80,7 @@ export function unsubscribeRoutes(app: App, db: Db) {
       const fallback = requestLanguage(request.headers.cookie, request.headers['accept-language'])
       const { token, kind } = request.params
       if (kind !== 'week' && kind !== 'month') return send(reply, brokenPage(fallback), 404)
-      const what: Unsubscribe = /(^|&)all=1(&|$)/.test(String(request.body ?? '')) ? 'all' : kind
+      const what = unsubscribeChoice(String(request.body ?? ''), kind)
       const member = await unsubscribe(db, token, what)
       if (!member) return send(reply, brokenPage(fallback), 404)
       return send(reply, donePage(isLanguage(member.language) ? member.language : fallback, what))

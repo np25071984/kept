@@ -14,7 +14,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
       kind text NOT NULL CHECK (kind IN ('week', 'month')),
       period text NOT NULL,
-      sent boolean NOT NULL,
+      status text NOT NULL CHECK (status IN ('empty', 'sending', 'sent', 'failed')),
       created_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (user_id, kind, period)
     );
@@ -22,7 +22,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE POLICY household_isolation ON summary_emails
       USING (household_id = nullif(current_setting('app.household_id', true), '')::uuid)
       WITH CHECK (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
-    GRANT SELECT, INSERT ON summary_emails TO kept_app;
+    GRANT SELECT, INSERT, UPDATE ON summary_emails TO kept_app;
 
     -- Members who chose a summary, across every household, for the scheduler.
     CREATE FUNCTION kept_summary_members()

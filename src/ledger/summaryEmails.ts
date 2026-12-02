@@ -2,7 +2,7 @@ import { sql } from 'kysely'
 import { inHousehold, type Db, type Tx } from '../db/db.js'
 import { isLanguage } from '../domain/language.js'
 import { numericToCents, toCents } from '../domain/money.js'
-import { buildSummary, dueSummary, previousPeriod, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
+import { buildSummary, dueSummary, previousPeriod, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
 import type { Caller } from './caller.js'
 import { listCaps } from './caps.js'
 import type { Mailer } from './households.js'
@@ -17,8 +17,7 @@ export function unsubscribeUrl(publicUrl: string, token: string, kind: SummaryKi
   return `${publicUrl.replace(/\/$/, '')}/unsubscribe/${token}/${kind}`
 }
 
-// Sends every summary that is due and not yet handled. One member's failure doesn't stop the others, and their
-// summary is tried again on the next run while it is still due.
+// Sends every summary that is due and not yet handled. One member's failure doesn't stop the others.
 export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string, now = new Date()): Promise<{ sent: number; failed: unknown[] }> {
   const members = await sql<Member>`select * from kept_summary_members()`.execute(db)
   let sent = 0
@@ -26,10 +25,9 @@ export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string
   for (const member of members.rows) {
     for (const kind of ['week', 'month'] as const) {
       if (!(kind === 'week' ? member.weekly : member.monthly)) continue
-      const period = dueSummary(kind, member.timezone, now)
-      if (!period) continue
       try {
-        if (await inHousehold(db, member.household_id, (tx) => sendSummary(tx, mailer, publicUrl, member.user_id, period, now))) sent++
+        const period = dueSummary(kind, member.timezone, now)
+        if (period && (await sendSummary(db, mailer, publicUrl, member, period, now))) sent++
       } catch (error) {
         failed.push(error)
       }
@@ -38,10 +36,27 @@ export async function sendDueSummaries(db: Db, mailer: Mailer, publicUrl: string
   return { sent, failed }
 }
 
-// Records the period as handled whether or not there was anything to send. A failed send rolls the record back.
-async function sendSummary(tx: Tx, mailer: Mailer, publicUrl: string, userId: string, period: SummaryPeriod, now: Date): Promise<boolean> {
-  const handled = await tx.selectFrom('summary_emails').select('sent').where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key).executeTakeFirst()
-  if (handled) return false
+// The period is claimed and committed before the email goes out, so a send is never repeated, and no transaction stays
+// open while Resend answers. A failed send is marked failed and claimed again on the next run while still due.
+async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<boolean> {
+  const claimed = await inHousehold(db, member.household_id, (tx) => claimSummary(tx, publicUrl, member.user_id, period, now))
+  if (!claimed) return false
+  const mark = (status: 'sent' | 'failed') => inHousehold(db, member.household_id, (tx) => tx.updateTable('summary_emails').set({ status })
+    .where('user_id', '=', member.user_id).where('kind', '=', period.kind).where('period', '=', period.key).execute())
+  try {
+    await mailer.sendSummary(claimed)
+  } catch (error) {
+    await mark('failed')
+    throw error
+  }
+  await mark('sent')
+  return true
+}
+
+// What to send, with the period recorded as sending; null when it was handled already or has nothing to tell.
+async function claimSummary(tx: Tx, publicUrl: string, userId: string, period: SummaryPeriod, now: Date): Promise<Parameters<Mailer['sendSummary']>[0] | null> {
+  const handled = await tx.selectFrom('summary_emails').select('status').where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key).executeTakeFirst()
+  if (handled && handled.status !== 'failed') return null
   const user = await tx
     .selectFrom('users')
     .innerJoin('households', 'households.id', 'users.household_id')
@@ -63,26 +78,28 @@ async function sendSummary(tx: Tx, mailer: Mailer, publicUrl: string, userId: st
     .where('transactions.date', '>=', period.from)
     .where('transactions.date', '<=', period.to)
     .execute()
-  const caps = await listCaps(tx, caller, now, period.to)
+  const caps = await listCaps(tx, caller, now, period.to, period.to)
   const summary = buildSummary({
     period,
     purchases: Number(purchases.n),
     categories: current.totals.map((row) => ({ key: row.key, amount: toCents(row.amount) })),
     previous: before.totals.filter((row) => !row.key.includes('/')).reduce((sum, row) => sum + toCents(row.amount), 0),
     recurring: recurring.map((r) => ({ merchant: r.merchant ?? r.path ?? '', amount: numericToCents(r.amount), date: r.date })),
-    questions: (await listQuestions(tx, caller, now)).length,
+    questions: summaryQuestions((await listQuestions(tx, caller, now)).map((q) => q.kind)),
     caps: caps.map((c) => ({ name: (c.category ?? c.cost_center)!, amount: toCents(c.amount), spent: toCents(c.spent), period: c.period })),
   })
-  await tx.insertInto('summary_emails').values({ household_id: user.household_id, user_id: userId, kind: period.kind, period: period.key, sent: summary !== null }).execute()
-  if (!summary) return false
-  await mailer.sendSummary({
+  const status = summary ? 'sending' : 'empty'
+  await tx.insertInto('summary_emails').values({ household_id: user.household_id, user_id: userId, kind: period.kind, period: period.key, status })
+    .onConflict((oc) => oc.columns(['user_id', 'kind', 'period']).doUpdateSet({ status }))
+    .execute()
+  if (!summary) return null
+  return {
     to: user.email,
     summary,
     currency: user.currency,
     links: { app: `${publicUrl.replace(/\/$/, '')}/app`, unsubscribe: unsubscribeUrl(publicUrl, user.unsubscribe_token, period.kind) },
     language: isLanguage(user.language) ? user.language : 'en',
-  })
-  return true
+  }
 }
 
 export type Unsubscribe = 'week' | 'month' | 'all'
