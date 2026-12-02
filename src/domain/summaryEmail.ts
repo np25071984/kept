@@ -90,8 +90,9 @@ export interface SpendingSummary {
 }
 
 // The open questions a summary counts: what came up in the member's purchases. Connecting an assistant and an unused
-// key stay on Notifications, or a member who logs nothing would get an email every period.
-const SUMMARY_QUESTIONS: QuestionKind[] = ['duplicate', 'missing_charge', 'cap']
+// key stay on Notifications, or a member who logs nothing would get an email every period. A passed cap is left to the
+// caps section: its question looks at the cap's current period, which disagrees with the section's period that ended.
+const SUMMARY_QUESTIONS: QuestionKind[] = ['duplicate', 'missing_charge']
 
 export function summaryQuestions(kinds: QuestionKind[]): number {
   return kinds.filter((kind) => SUMMARY_QUESTIONS.includes(kind)).length

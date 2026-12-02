@@ -56,9 +56,9 @@ const input = (over: Partial<SummaryInput> = {}): SummaryInput => ({
 })
 
 describe('summaryQuestions', () => {
-  it('counts what came up in purchases, not connecting or an unused key', () => {
-    expect(summaryQuestions(['connect', 'unused_key'])).toBe(0)
-    expect(summaryQuestions(['duplicate', 'missing_charge', 'cap', 'connect'])).toBe(3)
+  it('counts what came up in purchases, not connecting, an unused key or a passed cap', () => {
+    expect(summaryQuestions(['connect', 'unused_key', 'cap'])).toBe(0)
+    expect(summaryQuestions(['duplicate', 'missing_charge', 'cap', 'connect'])).toBe(2)
   })
 })
 
