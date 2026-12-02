@@ -20,7 +20,8 @@ Kept teaches the user's own AI assistant to track a household's expenses: what t
 **One fact, one home.** Each kind of content lives in one document, and every other document points to it by section number instead of restating it:
 - `docs/VISION.md`: product scope, the agent's behavior, the rules the ledger enforces, and what each part is for. No schema, endpoints, payloads, task lists, dates or progress.
 - `docs/IMPLEMENTATION.md`: how Kept is built: architecture, data model, REST API, security and the MCP server. Name a file or function only as a pointer.
-- `docs/ROADMAP.md`: remaining tasks and their order, without arguing scope.
+- `docs/ROADMAP.md`: the remaining tasks of the planned phases and their order, without arguing scope.
+- GitHub issues: feature ideas outside the planned phases, each with its motivation and scope.
 - `docs/DEVELOPMENT.md`: running Kept and its tests locally, deploying it, and the source layout.
 - `docs/icons/`: the app icon's master SVG, its detailed large version, and how the served copies are made.
 - `docs/openapi.json`: the REST API's endpoints and payloads, generated from the schemas by `npm run openapi`.
@@ -32,7 +33,7 @@ Kept teaches the user's own AI assistant to track a household's expenses: what t
 
 When `VISION.md` changes a position, scan the other documents for restatements of the old position and fix each one or replace it with a pointer.
 
-**Document what exists.** When a feature, table, endpoint or section is removed, delete its text: no "(removed)" stub, no history, no placeholder kept for a section number. Describe a changed decision as it stands today. Something that does not exist appears only as a plan (`ROADMAP.md`) or as much motivation as an existing feature needs.
+**Document what exists.** When a feature, table, endpoint or section is removed, delete its text: no "(removed)" stub, no history, no placeholder kept for a section number. Describe a changed decision as it stands today. Something that does not exist appears only as a plan (`ROADMAP.md` or an issue) or as much motivation as an existing feature needs.
 
 **Draw instead of describe.** A flow, sequence, state machine or set of relations is a Mermaid diagram, followed by a few lines for what it cannot show: invariants and traps.
 
