@@ -170,7 +170,7 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
       const invite = await invitedHousehold(deps.db, interaction.uid)
       if (!invite) return expired(reply)
       if (!name) return html(reply, joinPage(langOf(request), interaction.uid, invite.household_name, invite.inviter_name, 'Enter your name.'), 400)
-      const userId = await joinWithVerifiedEmail(deps.db, interaction.uid, name)
+      const userId = await joinWithVerifiedEmail(deps.db, interaction.uid, name, langOf(request))
       if (!userId) return expired(reply)
       return finish(request, reply, { login: { accountId: userId } })
     })

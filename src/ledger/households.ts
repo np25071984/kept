@@ -214,20 +214,21 @@ export async function deleteInvite(tx: Tx, caller: Caller, id: string) {
 }
 
 // The invite link's token signs the new member in once; they join as a member and get their first API key.
-export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>) {
+export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>, language: Language) {
   const found = await sql<{ id: string; household_id: string; email: string; expires_at: Date; accepted_at: Date | null }>`select * from kept_find_invite(${hashSecret(input.token)})`.execute(db)
   const invite = found.rows[0]
   if (!invite || invite.accepted_at || invite.expires_at < new Date() || (await emailTaken(db, invite.email))) throw new ApiError(410, 'invite_invalid', 'This invite link is invalid, used or expired.')
   return inHousehold(db, invite.household_id, async (tx) => {
-    const userId = await joinHousehold(tx, invite, input.name)
+    const userId = await joinHousehold(tx, invite, input.name, language)
     const key = await issueApiKey(tx, invite.household_id, userId, 'First key')
     return { user_id: userId, api_key: key.key }
   })
 }
 
-// Creates the invited member and marks the invite used. Runs inside the invite's household.
-export async function joinHousehold(tx: Tx, invite: { id: string; household_id: string; email: string }, name: string): Promise<string> {
-  const user = await tx.insertInto('users').values({ household_id: invite.household_id, name: name.trim(), email: invite.email, role: 'member' }).returning('id').executeTakeFirstOrThrow()
+// Creates the invited member, in the language of the browser they joined from, and marks the invite used. Runs inside
+// the invite's household.
+export async function joinHousehold(tx: Tx, invite: { id: string; household_id: string; email: string }, name: string, language: Language): Promise<string> {
+  const user = await tx.insertInto('users').values({ household_id: invite.household_id, name: name.trim(), email: invite.email, role: 'member', language }).returning('id').executeTakeFirstOrThrow()
   await tx.updateTable('invites').set({ accepted_at: new Date() }).where('id', '=', invite.id).execute()
   return user.id
 }

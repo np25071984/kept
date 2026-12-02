@@ -29,6 +29,7 @@ describe('two members of one household', () => {
     const accepted = await h.app.inject({ method: 'POST', url: '/api/v1/invites/accept', payload: { token, name: 'Alex' } })
     expect(accepted.statusCode).toBe(201)
     alex = client(h, accepted.json().api_key)
+    expect((await alex.get('/api/v1/setup')).body.you.language).toBe('en')
   })
   afterAll(() => h.close())
 

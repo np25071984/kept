@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { acceptInvite, createInvite, deleteInvite, getSetup, issueApiKey, listApiKeys, revokeApiKey, updateMe, updateSetup } from '../../ledger/households.js'
 import { deleteAccount, listMembers, removeMember, updateMember, type Deleted } from '../../ledger/members.js'
 import type { App, RouteDeps } from '../app.js'
+import { requestLanguage } from '../../oauth/language.js'
 import { IdParams } from '../../api/common.js'
 import {
   AcceptBody, Accepted, ApiKey, ApiKeyBody, Invite, InviteBody, IssuedKey, DeleteMe, MePatch, MemberPatch, Members, Setup, SetupPatch,
@@ -73,7 +74,7 @@ export function householdRoutes(app: App, deps: RouteDeps) {
     schema: { tags: ['setup'], summary: 'Accept an invite with the token from its link. Creates the member and returns their first API key.', body: AcceptBody, security: [], response: { 201: Accepted } },
   }, async (request, reply) => {
     reply.status(201)
-    return acceptInvite(deps.db, request.body)
+    return acceptInvite(deps.db, request.body, requestLanguage(request.headers.cookie, request.headers['accept-language']))
   })
 
   app.get('/api/v1/api-keys', {
