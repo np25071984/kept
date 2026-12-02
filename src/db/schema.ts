@@ -24,6 +24,9 @@ export interface Database {
     role: 'owner' | 'member'
     language: string | null
     introduced_at: Timestamp | null
+    weekly_summary: Generated<boolean>
+    monthly_summary: Generated<boolean>
+    unsubscribe_token: Generated<string>
     created_at: Generated<Date>
   }
   api_keys: {
@@ -147,6 +150,14 @@ export interface Database {
     amount: Numeric
     period: 'month' | 'year'
     kept_period: string | null
+    created_at: Generated<Date>
+  }
+  summary_emails: {
+    household_id: string
+    user_id: string
+    kind: 'week' | 'month'
+    period: string
+    sent: boolean
     created_at: Generated<Date>
   }
   notes: {

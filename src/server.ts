@@ -2,6 +2,7 @@ import { checkRole, createDb } from './db/db.js'
 import { loadConfig } from './config.js'
 import { buildApp } from './http/app.js'
 import { runDueRepeats } from './ledger/repeats.js'
+import { sendDueSummaries } from './ledger/summaryEmails.js'
 import { logMailer } from './mail/log.js'
 import { resendMailer } from './mail/resend.js'
 import { pruneExpired } from './oauth/prune.js'
@@ -19,13 +20,20 @@ const humanCheck = config.turnstile ? turnstile(config.turnstile.siteKey, config
 const app = await buildApp({ db, mailer, publicUrl: config.publicUrl, logger: true, trustProxy: config.trustProxy, humanCheck })
 
 // Repeats come due at midnight in each owner's time zone, so the scheduler runs often and creates whatever is due.
-// It also deletes expired sign-in state.
+// It also sends the summary emails that are due and deletes expired sign-in state.
 async function tick() {
   try {
     const created = await runDueRepeats(db)
     if (created > 0) app.log.info({ created }, 'repeats registered')
   } catch (error) {
     app.log.error(error, 'repeat scheduler failed')
+  }
+  try {
+    const { sent, failed } = await sendDueSummaries(db, mailer, config.publicUrl)
+    if (sent > 0) app.log.info({ sent }, 'summary emails sent')
+    for (const error of failed) app.log.error(error, 'a summary email failed')
+  } catch (error) {
+    app.log.error(error, 'summary emails failed')
   }
   try {
     const pruned = await pruneExpired(db)

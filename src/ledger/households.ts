@@ -7,6 +7,8 @@ import { isTimeZone, todayIn } from '../domain/dates.js'
 import { isLanguage, SEED_CATEGORIES_RU, type Language } from '../domain/language.js'
 import { INVITE_WINDOW_MS, inviteAllowed } from '../domain/throttle.js'
 import { SEED_CATEGORIES, SETUP_STEPS, STEP_STATES, initialSetup, nextStep, startPath, type SetupState } from '../domain/setup.js'
+import type { SpendingSummary } from '../domain/summaryEmail.js'
+import type { SummaryLinks } from '../mail/templates.js'
 import type { Caller } from './caller.js'
 import { ApiError, conflict, forbidden, invalid, notFound, tooMany } from './errors.js'
 
@@ -92,9 +94,9 @@ export async function callerFor(db: Db, userId: string): Promise<Caller | null> 
 // `start` says where the agent's conversation begins; `today` is the household's local date.
 export async function getSetup(tx: Tx, caller: Caller, now = new Date()) {
   const household = await tx.selectFrom('households').select(['name', 'currency', 'timezone', 'setup']).executeTakeFirstOrThrow()
-  const user = await tx.selectFrom('users').select(['name', 'email', 'introduced_at', 'role', 'language']).where('id', '=', caller.user_id).executeTakeFirstOrThrow()
+  const user = await tx.selectFrom('users').select(['name', 'email', 'introduced_at', 'role', 'language', 'weekly_summary', 'monthly_summary']).where('id', '=', caller.user_id).executeTakeFirstOrThrow()
   const setup = { ...initialSetup(), ...household.setup } as SetupState
-  const you = { name: user.name, email: user.email, introduced: user.introduced_at != null, role: user.role, language: isLanguage(user.language) ? user.language : null }
+  const you = { name: user.name, email: user.email, introduced: user.introduced_at != null, role: user.role, language: isLanguage(user.language) ? user.language : null, weekly_summary: user.weekly_summary, monthly_summary: user.monthly_summary }
   return {
     household: { name: household.name, currency: household.currency, currency_locked: await hasPurchases(tx), timezone: household.timezone, steps: setup, next_step: nextStep(setup) },
     you,
@@ -120,6 +122,8 @@ export async function updateMe(tx: Tx, caller: Caller, patch: z.infer<typeof api
     if (patch.language !== null && !isLanguage(patch.language)) throw invalid('invalid_language', 'Language is en or ru.')
     await tx.updateTable('users').set({ language: patch.language }).where('id', '=', caller.user_id).execute()
   }
+  if (patch.weekly_summary !== undefined) await tx.updateTable('users').set({ weekly_summary: patch.weekly_summary }).where('id', '=', caller.user_id).execute()
+  if (patch.monthly_summary !== undefined) await tx.updateTable('users').set({ monthly_summary: patch.monthly_summary }).where('id', '=', caller.user_id).execute()
   if (patch.name !== undefined) {
     const name = patch.name.trim()
     if (!name) throw invalid('invalid_name', 'Enter your name.')
@@ -169,6 +173,7 @@ export interface Mailer {
   sendSignInCode(input: { to: string; code: string; link: string; language?: Language }): Promise<void>
   // Sent after a deletion commits: the proof of it, and the alarm if the member didn't do it.
   sendAccountDeleted(input: { to: string; by: 'self' | 'owner'; language?: Language }): Promise<void>
+  sendSummary(input: { to: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }): Promise<void>
 }
 
 // An email that already has an account gets an invite too, so the answer never reveals who has one (VISION.md §3.6).

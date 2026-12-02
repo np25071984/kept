@@ -29,7 +29,7 @@ export function householdRoutes(app: App, deps: RouteDeps) {
   }, async (request) => run(request, (tx, caller) => updateSetup(tx, caller, request.body)))
 
   app.patch('/api/v1/me', {
-    schema: { tags: ['setup'], summary: 'Change the caller\'s own name or language. Returns the setup.', body: MePatch, response: { 200: Setup } },
+    schema: { tags: ['setup'], summary: 'Change the caller\'s own name, language or summary emails. Returns the setup.', body: MePatch, response: { 200: Setup } },
   }, async (request) => run(request, (tx, caller) => updateMe(tx, caller, request.body)))
 
   app.delete('/api/v1/me', {

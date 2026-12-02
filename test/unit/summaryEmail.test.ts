@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import { buildSummary, dueSummary, periodBefore, previousPeriod, type SummaryInput } from '../../src/domain/summaryEmail.js'
+import { resendMailer } from '../../src/mail/resend.js'
+import { summaryEmail } from '../../src/mail/templates.js'
+
+const NY = 'America/New_York'
+
+describe('dueSummary', () => {
+  it('makes the week due from 20:00 on Monday for 24 hours', () => {
+    // Monday 2026-11-30, 19:59 and 20:00 in New York (UTC-5).
+    expect(dueSummary('week', NY, new Date('2026-12-01T00:59:00Z'))).toBeNull()
+    expect(dueSummary('week', NY, new Date('2026-12-01T01:00:00Z'))).toEqual({ kind: 'week', from: '2026-11-23', to: '2026-11-29', key: '2026-11-23' })
+    // Tuesday 19:59 still sends; 20:00 doesn't.
+    expect(dueSummary('week', NY, new Date('2026-12-02T00:59:00Z'))?.key).toBe('2026-11-23')
+    expect(dueSummary('week', NY, new Date('2026-12-02T01:00:00Z'))).toBeNull()
+  })
+
+  it('makes the month due from 20:00 on the 1st, in the household time zone', () => {
+    expect(dueSummary('month', NY, new Date('2026-12-02T01:30:00Z'))).toEqual({ kind: 'month', from: '2026-11-01', to: '2026-11-30', key: '2026-11' })
+    // The same instant is already the 2nd at 04:30 in Moscow: past the 1st's window opening but before 20:00 on the 2nd.
+    expect(dueSummary('month', 'Europe/Moscow', new Date('2026-12-02T01:30:00Z'))?.key).toBe('2026-11')
+    expect(dueSummary('month', 'Europe/Moscow', new Date('2026-12-02T17:00:00Z'))).toBeNull()
+    expect(dueSummary('month', NY, new Date('2026-12-15T01:30:00Z'))).toBeNull()
+  })
+
+  it('crosses the year and leap February', () => {
+    expect(dueSummary('month', 'UTC', new Date('2027-01-01T20:00:00Z'))).toEqual({ kind: 'month', from: '2026-12-01', to: '2026-12-31', key: '2026-12' })
+    expect(periodBefore('month', '2028-03-01')).toEqual({ kind: 'month', from: '2028-02-01', to: '2028-02-29', key: '2028-02' })
+    expect(dueSummary('week', 'UTC', new Date('2027-01-04T21:00:00Z'))).toEqual({ kind: 'week', from: '2026-12-28', to: '2027-01-03', key: '2026-12-28' })
+  })
+
+  it('keeps 20:00 local across a clock change', () => {
+    // Monday 2026-11-02, the day after New York leaves daylight time: 20:00 is 01:00Z on the 3rd.
+    expect(dueSummary('week', NY, new Date('2026-11-03T00:30:00Z'))).toBeNull()
+    expect(dueSummary('week', NY, new Date('2026-11-03T01:00:00Z'))?.key).toBe('2026-10-26')
+  })
+})
+
+describe('previousPeriod', () => {
+  it('is the week or month before', () => {
+    expect(previousPeriod({ kind: 'week', from: '2026-11-23', to: '2026-11-29', key: '2026-11-23' }).key).toBe('2026-11-16')
+    expect(previousPeriod({ kind: 'month', from: '2026-03-01', to: '2026-03-31', key: '2026-03' })).toEqual({ kind: 'month', from: '2026-02-01', to: '2026-02-28', key: '2026-02' })
+  })
+})
+
+const week = { kind: 'week' as const, from: '2026-11-23', to: '2026-11-29', key: '2026-11-23' }
+const input = (over: Partial<SummaryInput> = {}): SummaryInput => ({
+  period: week,
+  purchases: 3,
+  categories: [{ key: 'Groceries', amount: 6000 }, { key: 'Groceries/Snacks', amount: 1200 }, { key: 'Transport', amount: 4000 }],
+  previous: 8000,
+  recurring: [],
+  questions: 0,
+  caps: [],
+  ...over,
+})
+
+describe('buildSummary', () => {
+  it('says nothing for a period without purchases or open questions', () => {
+    expect(buildSummary(input({ purchases: 0, categories: [] }))).toBeNull()
+    expect(buildSummary(input({ purchases: 0, categories: [], questions: 1 }))?.total).toBe(0)
+  })
+
+  it('totals the top-level categories, largest first', () => {
+    const summary = buildSummary(input())!
+    expect(summary.total).toBe(10000)
+    expect(summary.categories).toEqual([{ name: 'Groceries', amount: 6000 }, { name: 'Transport', amount: 4000 }])
+    expect(summary.rest).toBe(0)
+  })
+
+  it('lists five categories and puts the rest together, unless only one would be left', () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ key: `C${i}`, amount: 1000 - i }))
+    const summary = buildSummary(input({ categories: seven }))!
+    expect(summary.categories.map((c) => c.name)).toEqual(['C0', 'C1', 'C2', 'C3', 'C4'])
+    expect(summary.rest).toBe(995 + 994)
+    expect(buildSummary(input({ categories: seven.slice(0, 6) }))!.categories).toHaveLength(6)
+  })
+
+  it('keeps caps from 80% and sorts recurring bills by date', () => {
+    const summary = buildSummary(input({
+      caps: [
+        { name: 'Groceries', amount: 10000, spent: 7900, period: 'month' },
+        { name: 'Transport', amount: 10000, spent: 8000, period: 'month' },
+        { name: 'Car', amount: 10000, spent: 12000, period: 'year' },
+      ],
+      recurring: [{ merchant: 'Rent', amount: 100000, date: '2026-11-28' }, { merchant: 'Phone', amount: 5000, date: '2026-11-24' }],
+    }))!
+    expect(summary.caps).toEqual([
+      { name: 'Transport', amount: 10000, spent: 8000, period: 'month', over: false },
+      { name: 'Car', amount: 10000, spent: 12000, period: 'year', over: true },
+    ])
+    expect(summary.recurring.map((r) => r.merchant)).toEqual(['Phone', 'Rent'])
+  })
+})
+
+// Intl separates with no-break and thin spaces; the assertions are written with plain ones.
+const plain = (text: string) => text.replace(/[\u00a0\u2009\u202f]/g, ' ')
+
+const links = { app: 'https://kept-ledger.com/app', unsubscribe: 'https://kept-ledger.com/unsubscribe/abc/week' }
+
+describe('summaryEmail', () => {
+  it('leads with the total and the change, and links the reports and unsubscribe', () => {
+    const summary = buildSummary(input({ questions: 2, recurring: [{ merchant: 'Phone <Co>', amount: 5000, date: '2026-11-24' }], caps: [{ name: 'Transport', amount: 4500, spent: 4000, period: 'month' }] }))!
+    const email = summaryEmail(summary, 'USD', links)
+    email.text = plain(email.text)
+    expect(email.subject).toBe('Your week in Kept: $100.00')
+    expect(email.text).toContain('Nov 23 – 29, 2026')
+    expect(email.text).toContain('You spent $100.00.\n$20.00 more than the week before.')
+    expect(email.text).toContain('Groceries: $60.00')
+    expect(email.text).toContain('- Phone <Co>, $50.00, Nov 24')
+    expect(email.text).toContain('- Transport: $40.00 of the $45.00 monthly cap')
+    expect(email.text).toContain('2 questions are waiting for you.\nhttps://kept-ledger.com/app/notifications')
+    expect(email.text).toContain('Unsubscribe: https://kept-ledger.com/unsubscribe/abc/week')
+    expect(email.html).toContain('Phone &lt;Co&gt;')
+    expect(email.html).toContain('href="https://kept-ledger.com/app/reports/mine"')
+  })
+
+  it('leaves out the change when there is nothing to compare', () => {
+    const email = summaryEmail(buildSummary(input({ previous: 0 }))!, 'USD', links)
+    expect(email.text).not.toContain('the week before')
+    const empty = summaryEmail(buildSummary(input({ purchases: 0, categories: [], questions: 1 }))!, 'USD', links)
+    expect(empty.text).toContain("You didn't log any purchases.")
+    expect(empty.text).toContain('1 question is waiting for you.')
+  })
+
+  it('names the month and writes Russian', () => {
+    const month = { kind: 'month' as const, from: '2026-11-01', to: '2026-11-30', key: '2026-11' }
+    const email = summaryEmail(buildSummary(input({ period: month, previous: 12000, questions: 5 }))!, 'RUB', links, 'ru')
+    email.text = plain(email.text)
+    expect(plain(email.subject)).toBe('Ваш ноябрь в Kept: 100,00 ₽')
+    expect(email.text).toContain('На 20,00 ₽ меньше, чем в прошлом месяце.')
+    expect(email.text).toContain('5 вопросов ждут вашего ответа.')
+    expect(email.html).toContain('<html lang="ru">')
+    expect(summaryEmail(buildSummary(input({ questions: 2 }))!, 'RUB', links, 'ru').text).toContain('2 вопроса ждут вашего ответа.')
+  })
+
+  it('goes out with one-click unsubscribe headers', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const fetch = (async (_url: string, init: RequestInit) => { bodies.push(JSON.parse(String(init.body))); return new Response('{}') }) as typeof globalThis.fetch
+    await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch }).sendSummary({ to: 'sam@example.com', summary: buildSummary(input())!, currency: 'USD', links })
+    expect(bodies[0]!.headers).toEqual({ 'List-Unsubscribe': `<${links.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' })
+  })
+})
