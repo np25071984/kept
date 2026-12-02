@@ -26,7 +26,7 @@ describe('two members of one household', () => {
     const invite = await sam.post('/api/v1/invites', { email: 'alex@example.com' })
     expect(invite.status).toBe(201)
     const token = h.invites[0]!.link.split('#token=')[1]!
-    const accepted = await h.app.inject({ method: 'POST', url: '/api/v1/invites/accept', payload: { token, name: 'Alex' } })
+    const accepted = await h.app.inject({ method: 'POST', url: '/api/v1/invites/accept', headers: { 'accept-language': 'de-DE,en;q=0.8' }, payload: { token, name: 'Alex' } })
     expect(accepted.statusCode).toBe(201)
     alex = client(h, accepted.json().api_key)
     expect((await alex.get('/api/v1/setup')).body.you.language).toBe('en')

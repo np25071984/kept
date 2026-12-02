@@ -179,7 +179,7 @@ Every table also carries `household_id` for [row-level security](#4-security), l
 | `email`        | String | Yes      | Sign-in for the web UI and OAuth2.                           |
 | `role`         | String | Yes      | `owner` or `member`. Owners invite and remove members.       |
 | `introduced_at` | Timestamp | No    | When the agent first introduced Kept to this member. Empty = run the introduction. |
-| `language`     | String | No       | `en` or `ru`: the browser's at sign-up or when joining by invite, then changed in Settings → Profile. Empty = the browser's. |
+| `language`     | String | No       | `en` or `ru`: at sign-up or when joining by invite, the one the browser names, if any; then changed in Settings → Profile. Empty = the browser's. |
 | `weekly_summary`, `monthly_summary` | Boolean | Yes | The [summary emails](VISION.md#summary-emails) the member chose. Both false at first. |
 | `unsubscribe_token` | UUID | Yes  | Random, in every summary's unsubscribe link, which works signed out (§4). |
 

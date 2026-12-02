@@ -74,7 +74,7 @@ export async function verifyCode(db: Db, uid: string, code: string): Promise<Ver
 }
 
 // An invited person who verified their email joins with the name they give.
-export async function joinWithVerifiedEmail(db: Db, uid: string, name: string, language: Language): Promise<string | null> {
+export async function joinWithVerifiedEmail(db: Db, uid: string, name: string, language: Language | null): Promise<string | null> {
   const row = await db
     .selectFrom('sign_in_codes')
     .select(['email', 'verified_at'])
@@ -94,7 +94,7 @@ export async function invitedHousehold(db: Db, uid: string): Promise<OpenInvite 
   return row && withinJoinWindow(row.verified_at, new Date()) ? findInvite(db, row.email) : null
 }
 // A verified email with no account and no invite creates a household and becomes its owner.
-export async function createWithVerifiedEmail(db: Db, uid: string, input: { name: string; owner_name: string; currency: string; timezone: string; language?: Language }): Promise<string | null> {
+export async function createWithVerifiedEmail(db: Db, uid: string, input: { name: string; owner_name: string; currency: string; timezone: string; language: Language | null }): Promise<string | null> {
   const row = await db.selectFrom('sign_in_codes').select(['email', 'verified_at']).where('interaction_uid', '=', uid).where('verified_at', 'is not', null).executeTakeFirst()
   if (!row || !withinJoinWindow(row.verified_at, new Date())) return null
   if ((await findUser(db, row.email)) || (await findInvite(db, row.email))) return null

@@ -284,7 +284,7 @@ describe('OAuth2 for MCP clients', () => {
       return browser.form(`/oauth/interaction/${uid}/join`, { name: 'Jo' })
     })
     const setup = await (await fetch(`${base}/api/v1/setup`, { headers: { authorization: `Bearer ${tokens.access_token}` } })).json()
-    expect(setup).toMatchObject({ household: { name: 'The Smiths' }, you: { role: 'member', introduced: false, language: 'en' } })
+    expect(setup).toMatchObject({ household: { name: 'The Smiths' }, you: { role: 'member', introduced: false, language: null } })
   })
 
   it('lists the member\'s connected assistants and disconnects one', async () => {

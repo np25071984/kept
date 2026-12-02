@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fromAcceptLanguage, pickLanguage } from '../../src/domain/language.js'
-import { requestLanguage } from '../../src/oauth/language.js'
+import { fromAcceptLanguage, pickLanguage, statedLanguage } from '../../src/domain/language.js'
+import { requestLanguage, requestStatedLanguage } from '../../src/oauth/language.js'
 
 describe('language', () => {
   it('reads the browser\'s languages in order', () => {
@@ -19,5 +19,15 @@ describe('language', () => {
     expect(requestLanguage('a=1; kept_lang=ru', 'en-US')).toBe('ru')
     expect(requestLanguage('kept_lang=xx', 'ru-RU,ru;q=0.9')).toBe('ru')
     expect(requestLanguage(undefined, undefined)).toBe('en')
+  })
+
+  it('names a language to save only when the request names a supported one', () => {
+    expect(statedLanguage('ru', 'en')).toBe('ru')
+    expect(statedLanguage(undefined, 'de-DE,ru;q=0.5')).toBe('ru')
+    expect(statedLanguage(undefined, 'de-DE')).toBeNull()
+    expect(statedLanguage(undefined, '*')).toBeNull()
+    expect(statedLanguage(undefined, undefined)).toBeNull()
+    expect(requestStatedLanguage('kept_lang=en', 'ru')).toBe('en')
+    expect(requestStatedLanguage(undefined, undefined)).toBeNull()
   })
 })

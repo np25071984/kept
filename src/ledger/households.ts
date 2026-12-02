@@ -65,7 +65,7 @@ export async function authenticate(db: Db, key: string): Promise<Caller | null> 
 }
 
 // A household created at sign-in by a verified email with no account and no invite (VISION.md §3.6, "One way in").
-export async function createHouseholdForEmail(db: Db, input: { name: string; currency: string; timezone: string; owner_name: string; email: string; language?: Language }) {
+export async function createHouseholdForEmail(db: Db, input: { name: string; currency: string; timezone: string; owner_name: string; email: string; language?: Language | null }) {
   const currency = validateCurrency(input.currency)
   const timezone = validateTimeZone(input.timezone)
   const name = input.name.trim()
@@ -214,7 +214,7 @@ export async function deleteInvite(tx: Tx, caller: Caller, id: string) {
 }
 
 // The invite link's token signs the new member in once; they join as a member and get their first API key.
-export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>, language: Language) {
+export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>, language: Language | null) {
   const found = await sql<{ id: string; household_id: string; email: string; expires_at: Date; accepted_at: Date | null }>`select * from kept_find_invite(${hashSecret(input.token)})`.execute(db)
   const invite = found.rows[0]
   if (!invite || invite.accepted_at || invite.expires_at < new Date() || (await emailTaken(db, invite.email))) throw new ApiError(410, 'invite_invalid', 'This invite link is invalid, used or expired.')
@@ -225,9 +225,9 @@ export async function acceptInvite(db: Db, input: z.infer<typeof api.AcceptBody>
   })
 }
 
-// Creates the invited member, in the language of the browser they joined from, and marks the invite used. Runs inside
-// the invite's household.
-export async function joinHousehold(tx: Tx, invite: { id: string; household_id: string; email: string }, name: string, language: Language): Promise<string> {
+// Creates the invited member, in the language their browser named if any, and marks the invite used. Runs inside the
+// invite's household.
+export async function joinHousehold(tx: Tx, invite: { id: string; household_id: string; email: string }, name: string, language: Language | null): Promise<string> {
   const user = await tx.insertInto('users').values({ household_id: invite.household_id, name: name.trim(), email: invite.email, role: 'member', language }).returning('id').executeTakeFirstOrThrow()
   await tx.updateTable('invites').set({ accepted_at: new Date() }).where('id', '=', invite.id).execute()
   return user.id

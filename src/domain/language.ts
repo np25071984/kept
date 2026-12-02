@@ -9,11 +9,18 @@ export function isLanguage(value: unknown): value is Language {
 
 // The first supported language in an Accept-Language header, else English.
 export function fromAcceptLanguage(header: string | undefined): Language {
-  for (const part of (header ?? '').split(',')) {
+  return statedLanguage(undefined, header) ?? 'en'
+}
+
+// The language a request names: the cookie, else the first supported one in Accept-Language; null when neither names
+// one. Saved to a new account only when named, so an empty one keeps following the browser.
+export function statedLanguage(cookie: string | undefined, accept: string | undefined): Language | null {
+  if (isLanguage(cookie)) return cookie
+  for (const part of (accept ?? '').split(',')) {
     const code = part.trim().split(';')[0]!.slice(0, 2).toLowerCase()
     if (isLanguage(code)) return code
   }
-  return 'en'
+  return null
 }
 
 export function pickLanguage(saved: string | null | undefined, cookie: string | undefined, accept: string | undefined): Language {

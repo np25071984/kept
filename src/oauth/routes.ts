@@ -5,7 +5,7 @@ import { humanCheckNeeded, validEmail } from '../domain/email.js'
 import type { App } from '../http/app.js'
 import type { Mailer } from '../ledger/households.js'
 import { codePage, consentPage, createPage, emailPage, errorPage, joinPage } from './pages.js'
-import { languageRoutes, requestLanguage } from './language.js'
+import { languageRoutes, requestLanguage, requestStatedLanguage } from './language.js'
 import { SCOPE, WEB_CLIENT_ID, type OAuth } from './provider.js'
 import { codeSentTo, createWithVerifiedEmail, invitedHousehold, joinWithVerifiedEmail, sendCode, verifiedNewEmail, verifyCode } from './signin.js'
 import { TURNSTILE_FIELD, type HumanCheck } from './turnstile.js'
@@ -88,6 +88,7 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
     const options = { config: { public: true }, schema: { hide: true } }
     type Form = Record<string, string | undefined>
     const langOf = (request: FastifyRequest) => requestLanguage(request.headers.cookie, request.headers['accept-language'])
+    const statedLangOf = (request: FastifyRequest) => requestStatedLanguage(request.headers.cookie, request.headers['accept-language'])
     languageRoutes(scope)
     const html = (reply: FastifyReply, body: string, status = 200) => reply.status(status).type('text/html; charset=utf-8').header('cache-control', 'no-store').send(body)
     const details = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -170,7 +171,7 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
       const invite = await invitedHousehold(deps.db, interaction.uid)
       if (!invite) return expired(reply)
       if (!name) return html(reply, joinPage(langOf(request), interaction.uid, invite.household_name, invite.inviter_name, 'Enter your name.'), 400)
-      const userId = await joinWithVerifiedEmail(deps.db, interaction.uid, name, langOf(request))
+      const userId = await joinWithVerifiedEmail(deps.db, interaction.uid, name, statedLangOf(request))
       if (!userId) return expired(reply)
       return finish(request, reply, { login: { accountId: userId } })
     })
@@ -183,7 +184,7 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
       const input = { name: (request.body?.household ?? '').trim(), owner_name: (request.body?.name ?? '').trim(), currency: request.body?.currency ?? '', timezone: request.body?.timezone ?? '' }
       if (!input.name || !input.owner_name) return html(reply, createPage(langOf(request), interaction.uid, email, 'Enter the household\'s name and yours.'), 400)
       try {
-        const userId = await createWithVerifiedEmail(deps.db, interaction.uid, { ...input, language: langOf(request) })
+        const userId = await createWithVerifiedEmail(deps.db, interaction.uid, { ...input, language: statedLangOf(request) })
         if (!userId) return expired(reply)
         return finish(request, reply, { login: { accountId: userId } })
       } catch (error) {
