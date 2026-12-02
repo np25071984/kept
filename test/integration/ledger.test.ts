@@ -173,6 +173,26 @@ describe('repeats', () => {
     // The first bill and the repeated one, with the emailed bill attached to it, stay after the repeat stops.
     expect((await sam.get('/api/v1/transactions?merchant=Verizon')).body.transactions.length).toBe(2)
   })
+
+  it('needs a merchant to repeat, and never loses it', async () => {
+    const c = client(h, (await newHousehold(h, 'Payees')).api_key)
+    const mortgage = (await c.post('/api/v1/transactions', { date: '2026-10-01', amount: 2100, category: 'Housing' })).body.transaction
+    const refused = await c.post('/api/v1/repeats', { transaction_id: mortgage.id, frequency: 'monthly' })
+    expect(refused.status).toBe(422)
+    expect(refused.body.error).toMatchObject({ code: 'merchant_required', message: expect.stringContaining('edit_transaction') })
+
+    await c.patch(`/api/v1/transactions/${mortgage.id}`, { merchant: 'Chase Mortgage' })
+    const repeat = (await c.post('/api/v1/repeats', { transaction_id: mortgage.id, frequency: 'monthly' })).body
+    expect(repeat.merchant).toBe('Chase Mortgage')
+
+    expect((await c.patch(`/api/v1/repeats/${repeat.id}`, { merchant: '  Chase Home Lending ' })).body.merchant).toBe('Chase Home Lending')
+    expect((await c.patch(`/api/v1/repeats/${repeat.id}`, { merchant: ' ' })).body.error.code).toBe('merchant_required')
+    expect((await c.patch(`/api/v1/repeats/${repeat.id}`, { merchant: null })).status).toBe(400)
+
+    await c.patch(`/api/v1/transactions/${mortgage.id}`, { merchant: null })
+    expect((await c.patch(`/api/v1/repeats/${repeat.id}`, { transaction_id: mortgage.id })).body.error.code).toBe('merchant_required')
+    expect((await c.get('/api/v1/repeats')).body.repeats[0].merchant).toBe('Chase Home Lending')
+  })
 })
 
 describe('listing purchases', () => {

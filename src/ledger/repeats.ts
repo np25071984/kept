@@ -6,7 +6,7 @@ import { isLocalDate, todayIn } from '../domain/dates.js'
 import { resizeLines, type Line } from '../domain/lines.js'
 import { fromCents, toCents } from '../domain/money.js'
 import { repeatLoggedText } from '../domain/updates.js'
-import { dueOccurrences, firstNextDate, nextDateAfterChange, stillToCome, templateFrom, type Frequency, type RepeatTemplate, type Schedule } from '../domain/repeats.js'
+import { dueOccurrences, firstNextDate, nextDateAfterChange, payee, stillToCome, templateFrom, type Frequency, type RepeatTemplate, type Schedule } from '../domain/repeats.js'
 import type { Caller } from './caller.js'
 import { checkAmounts, conflict, invalid, notFound, unwrap } from './errors.js'
 import { getTransaction, insertTransaction } from './transactions.js'
@@ -68,6 +68,7 @@ export async function createRepeat(tx: Tx, caller: Caller, body: RepeatBody): Pr
   const schedule = checkSchedule({ frequency: body.frequency as Frequency, interval: body.interval ?? 1, anchor: body.anchor ?? source.date })
   checkEnd(body.ends_on, body.remaining)
   const template = templateFrom(source)
+  if (!payee(template.merchant)) throw noMerchant()
   const row = await tx
     .insertInto('repeats')
     .values({
@@ -107,6 +108,12 @@ export async function updateRepeat(tx: Tx, caller: Caller, id: string, patch: Re
     const purchase = await getTransaction(tx, caller, patch.transaction_id)
     if (purchase.repeat_id !== row.id) throw invalid('not_this_repeat', 'transaction_id must be a purchase this repeat logged or started from.')
     template = templateFrom(purchase)
+    if (!payee(template.merchant)) throw noMerchant()
+  }
+  if (patch.merchant !== undefined) {
+    const merchant = payee(patch.merchant)
+    if (!merchant) throw invalid('merchant_required', 'merchant can\'t be empty: a recurring bill names who is paid.')
+    template = { ...template, merchant }
   }
   if (patch.amount !== undefined) {
     const lines: Line[] = template.line_items.map((l) => ({ ...l, amount: toCents(l.amount), is_rest: l.is_rest ?? false }))
@@ -133,6 +140,8 @@ export async function stopRepeat(tx: Tx, caller: Caller, id: string): Promise<vo
   const deleted = await tx.deleteFrom('repeats').where('id', '=', id).where('user_id', '=', caller.user_id).returning('id').executeTakeFirst()
   if (!deleted) throw notFound('Repeat')
 }
+
+const noMerchant = () => invalid('merchant_required', 'This purchase has no merchant. Ask the user who is paid, set it with edit_transaction, then try again.')
 
 function checkSchedule(schedule: Schedule): Schedule {
   if (!FREQUENCIES.includes(schedule.frequency)) throw invalid('invalid_frequency', 'frequency is weekly, monthly or yearly.')

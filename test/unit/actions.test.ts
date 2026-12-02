@@ -81,6 +81,7 @@ describe('repeatCall', () => {
 
   it('updates a repeat from one of its purchases', () => {
     expect(repeatCall({ action: 'update', id, transaction_id: id })).toEqual({ ok: true, call: { method: 'PATCH', url: `/api/v1/repeats/${id}`, body: { transaction_id: id } } })
+    expect(repeatCall({ action: 'update', id, merchant: 'Kia Finance' })).toEqual({ ok: true, call: { method: 'PATCH', url: `/api/v1/repeats/${id}`, body: { merchant: 'Kia Finance' } } })
   })
 
   it('updates with null clearing an end, and stops by id', () => {
