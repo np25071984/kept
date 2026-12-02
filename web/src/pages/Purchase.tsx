@@ -34,7 +34,7 @@ export function PurchasePage() {
       {mode === 'view' && <Actions t={t} setMode={setMode} onSaved={done} />}
       {mode === 'merge' && <Merge t={t} onDone={done} />}
       {mode === 'delete' && <Delete t={t} backTo={backTo} onCancel={() => setMode('view')} />}
-      {mode === 'recur' && <MakeRecurring t={t} onDone={(made) => { if (made) setSaved({ ...t, repeat_id: made }); setMode('view') }} />}
+      {mode === 'recur' && <MakeRecurring t={t} onDone={done} />}
     </>
   )
 }
@@ -114,17 +114,25 @@ function Actions({ t, setMode, onSaved }: { t: Transaction; setMode: (mode: 'edi
 }
 
 // "Make it recurring": this purchase is the first one; the schedule starts from its date.
-function MakeRecurring({ t, onDone }: { t: Transaction; onDone: (repeatId?: string) => void }) {
+function MakeRecurring({ t, onDone }: { t: Transaction; onDone: (updated?: Transaction) => void }) {
   const [every, setEvery] = useState('monthly:1')
+  const [merchant, setMerchant] = useState('')
   const { busy, error, act } = useAction()
+  const needsMerchant = !t.merchant?.trim()
   const save = async () => {
     const [frequency, interval] = every.split(':')
-    let made: string | undefined
-    if (await act(async () => { made = (await api.makeRecurring({ transaction_id: t.id, frequency: frequency!, interval: Number(interval) })).id })) onDone(made)
+    let updated: Transaction | undefined
+    const ok = await act(async () => {
+      const purchase = needsMerchant ? await api.updateTransaction(t.id, { merchant: merchant.trim() }) : t
+      const made = await api.makeRecurring({ transaction_id: t.id, frequency: frequency!, interval: Number(interval) })
+      updated = { ...purchase, repeat_id: made.id }
+    })
+    if (ok) onDone(updated)
   }
   return (
     <div className="panel">
       <div className="row">
+        {needsMerchant && <label>{tr('Who is paid')}<input value={merchant} required onChange={(e) => setMerchant(e.target.value)} /></label>}
         <label>{tr('Recur every')}
           <select value={every} onChange={(e) => setEvery(e.target.value)}>
             <option value="weekly:1">{tr('Week')}</option><option value="weekly:2">{tr('2 weeks')}</option><option value="monthly:1">{tr('Month')}</option>
@@ -132,9 +140,10 @@ function MakeRecurring({ t, onDone }: { t: Transaction; onDone: (repeatId?: stri
           </select>
         </label>
       </div>
+      {needsMerchant && <p className="small muted">{tr('A recurring bill names who is paid, so the real charge matches it. For a babysitter or a landlord, use their name.')}</p>}
       <p className="small muted">{tr('Starting from {date}. Kept logs it on each date and tells you; the real charge still matches it.', { date: formatDate(t.date) })}</p>
       <div className="row">
-        <button className="primary" onClick={save} disabled={busy}>{tr('Make it recurring')}</button>
+        <button className="primary" onClick={save} disabled={busy || (needsMerchant && !merchant.trim())}>{tr('Make it recurring')}</button>
         <button onClick={() => onDone()}>{tr('Cancel')}</button>
       </div>
       {error && <p className="error">{error}</p>}

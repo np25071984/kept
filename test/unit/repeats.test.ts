@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueOccurrences, firstNextDate, nextDateAfterChange, occurrence, occurrenceAfter, occurrenceOnOrAfter, stillToCome, templateFrom } from '../../src/domain/repeats.js'
+import { dueOccurrences, firstNextDate, nextDateAfterChange, occurrence, occurrenceAfter, occurrenceOnOrAfter, payee, stillToCome, templateFrom } from '../../src/domain/repeats.js'
 
 describe('occurrence', () => {
   it('moves the 31st to the last day of shorter months', () => {
@@ -89,5 +89,12 @@ describe('templateFrom', () => {
       amount: 984, merchant: 'Kia Finance', notes: 'Car loan payment', private: false, category: 'Car',
       line_items: [{ amount: 984, category: 'Car', item: null, notes: null, spent_for: [{ cost_center: 'Kia Carnival', share: null }], is_rest: true }],
     })
+  })
+})
+
+describe('payee', () => {
+  it('trims the merchant, and finds none in a blank one', () => {
+    expect(payee(' Kia Finance ')).toBe('Kia Finance')
+    expect([null, undefined, '', '  '].map(payee)).toEqual([null, null, null, null])
   })
 })

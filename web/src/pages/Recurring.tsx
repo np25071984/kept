@@ -85,14 +85,15 @@ const EVERY = [
 ] as const
 
 function Editor({ r, onDone }: { r: Recurring; onDone: (saved: boolean) => void }) {
-  const [form, setForm] = useState({ amount: r.amount.toFixed(2), every: `${r.frequency}:${r.interval}`, next: r.next_date, until: r.ends_on ?? '' })
+  const [form, setForm] = useState({ merchant: r.merchant ?? '', amount: r.amount.toFixed(2), every: `${r.frequency}:${r.interval}`, next: r.next_date, until: r.ends_on ?? '' })
   const { busy, error, act } = useAction()
   const cents = parseAmount(form.amount)
+  const merchant = form.merchant.trim()
   const save = async (event: FormEvent) => {
     event.preventDefault()
     const [frequency, interval] = form.every.split(':')
     const ok = await act(() => api.updateRecurring(r.id, {
-      amount: cents! / 100, frequency, interval: Number(interval), ...(form.next !== r.next_date && { anchor: form.next }), ends_on: form.until || null,
+      ...(merchant !== (r.merchant ?? '') && { merchant }), amount: cents! / 100, frequency, interval: Number(interval), ...(form.next !== r.next_date && { anchor: form.next }), ends_on: form.until || null,
     }))
     if (ok) onDone(true)
   }
@@ -101,6 +102,7 @@ function Editor({ r, onDone }: { r: Recurring; onDone: (saved: boolean) => void 
     <form className="panel editor grow" onSubmit={save}>
       <h2>{t('Edit {name}', { name: r.merchant ?? r.category ?? t('This bill') })}</h2>
       <div className="grid">
+        <label>{t('Merchant')}<input value={form.merchant} required onChange={(e) => setForm({ ...form, merchant: e.target.value })} /></label>
         <label>{t('Amount')}<input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
         <label>{t('Every')}<select value={form.every} onChange={(e) => setForm({ ...form, every: e.target.value })}>{options.map(([f, i, label]) => <option key={`${f}:${i}`} value={`${f}:${i}`}>{t(label)}</option>)}</select></label>
         <label>{t('Next on')}<input type="date" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} /></label>
@@ -109,7 +111,7 @@ function Editor({ r, onDone }: { r: Recurring; onDone: (saved: boolean) => void 
       <p className="small muted">{t('Changes apply from the next one; purchases already logged stay as they are.')}</p>
       {error && <p className="error">{error}</p>}
       <div className="row tight">
-        <button type="submit" className="primary" disabled={busy || cents == null}>{t('Save')}</button>
+        <button type="submit" className="primary" disabled={busy || cents == null || !merchant}>{t('Save')}</button>
         <button type="button" onClick={() => onDone(false)}>{t('Cancel')}</button>
       </div>
     </form>

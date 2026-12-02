@@ -4985,7 +4985,7 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                    "description": "The first occurrence; the repeat copies it."
+                    "description": "The first occurrence; the repeat copies it. It must have a merchant."
                   }
                 },
                 "required": [
@@ -5169,6 +5169,10 @@
                     "minimum": 0.01,
                     "multipleOf": 0.01,
                     "description": "Decimal, in the household currency: 60.40 for $60.40, not cents."
+                  },
+                  "merchant": {
+                    "description": "Who is paid, from the next date. Can't be removed.",
+                    "type": "string"
                   },
                   "paused": {
                     "type": "boolean"

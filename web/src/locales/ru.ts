@@ -113,6 +113,8 @@ export const ru: Record<string, string> = {
   'Make it recurring': 'Сделать регулярной',
   'Same as another purchase…': 'Это та же покупка…',
   'Recur every': 'Повторять каждые',
+  'Who is paid': 'Кому платите',
+  'A recurring bill names who is paid, so the real charge matches it. For a babysitter or a landlord, use their name.': 'У регулярного платежа есть получатель, чтобы с ним совпало настоящее списание. Для няни или арендодателя укажите их имя.',
   Week: 'Неделю',
   '2 weeks': '2 недели',
   Month: 'Месяц',

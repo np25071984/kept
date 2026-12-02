@@ -307,6 +307,7 @@ A month later, the next time the user talks to the agent:
 
 #### Setting up a repeat
 
+- **Every recurring bill names who is paid.** Matching tells a bill's charges apart by its merchant, so a purchase without one gets it first: "Who do you pay for this?" A babysitter or a private landlord is a person's name. A bill's merchant can be changed, never removed.
 - **Only from spending that happened.** A bill still to come belongs in the user's calendar; the agent logs nothing and offers to make it recurring once it's paid.
 - **From any transaction.** In conversation ("make this monthly"), or with "Make it recurring" on any purchase in the web UI. Past transactions work too: "the gym from last month repeats."
 - **Common schedules:** weekly, every N weeks, monthly on a day, yearly on a date, with an optional end date or number of times. A day that doesn't exist in a month (the 31st) falls on the month's last day.
@@ -324,7 +325,7 @@ A month later, the next time the user talks to the agent:
 - "Stop the gym," "the phone is $55 from now on," or "rent moves to the 1st" change the repeat from the next date. Transactions already created are kept.
 - **An edited purchase can update its repeat.** A new amount carries over on its own. After any other edit to a recurring purchase (a merchant, a category, who it was for), the agent asks: "Update your recurring Kia loan to match from now on?" On a yes, the repeat copies that purchase.
 - When the agent reads a statement that should include a recurring charge and doesn't, it asks: "No Spotify charge this month. Did you cancel it?"
-- Every member sees their own repeats on the web UI's Recurring page with the next date and amount, and can pause, edit or stop them.
+- Every member sees their own repeats on the web UI's Recurring page with the next date and amount, and can pause, edit (merchant included) or stop them.
 
 ### 3.6 First Conversation: Setting Up
 

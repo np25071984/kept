@@ -6,7 +6,7 @@ import { isLocalDate, todayIn } from '../domain/dates.js'
 import { resizeLines, type Line } from '../domain/lines.js'
 import { fromCents, toCents } from '../domain/money.js'
 import { repeatLoggedText } from '../domain/updates.js'
-import { dueOccurrences, firstNextDate, nextDateAfterChange, stillToCome, templateFrom, type Frequency, type RepeatTemplate, type Schedule } from '../domain/repeats.js'
+import { dueOccurrences, firstNextDate, nextDateAfterChange, payee, stillToCome, templateFrom, type Frequency, type RepeatTemplate, type Schedule } from '../domain/repeats.js'
 import type { Caller } from './caller.js'
 import { checkAmounts, conflict, invalid, notFound, unwrap } from './errors.js'
 import { getTransaction, insertTransaction } from './transactions.js'
@@ -67,7 +67,7 @@ export async function createRepeat(tx: Tx, caller: Caller, body: RepeatBody): Pr
   if (source.repeat_id) throw conflict('already_repeats', 'This purchase already repeats. Change that repeat instead.')
   const schedule = checkSchedule({ frequency: body.frequency as Frequency, interval: body.interval ?? 1, anchor: body.anchor ?? source.date })
   checkEnd(body.ends_on, body.remaining)
-  const template = templateFrom(source)
+  const template = withPayee(templateFrom(source))
   const row = await tx
     .insertInto('repeats')
     .values({
@@ -106,7 +106,12 @@ export async function updateRepeat(tx: Tx, caller: Caller, id: string, patch: Re
   if (patch.transaction_id !== undefined) {
     const purchase = await getTransaction(tx, caller, patch.transaction_id)
     if (purchase.repeat_id !== row.id) throw invalid('not_this_repeat', 'transaction_id must be a purchase this repeat logged or started from.')
-    template = templateFrom(purchase)
+    template = withPayee(templateFrom(purchase))
+  }
+  if (patch.merchant !== undefined) {
+    const merchant = payee(patch.merchant)
+    if (!merchant) throw invalid('merchant_required', 'merchant can\'t be empty: a recurring bill names who is paid.')
+    template = { ...template, merchant }
   }
   if (patch.amount !== undefined) {
     const lines: Line[] = template.line_items.map((l) => ({ ...l, amount: toCents(l.amount), is_rest: l.is_rest ?? false }))
@@ -132,6 +137,13 @@ export async function updateRepeat(tx: Tx, caller: Caller, id: string, patch: Re
 export async function stopRepeat(tx: Tx, caller: Caller, id: string): Promise<void> {
   const deleted = await tx.deleteFrom('repeats').where('id', '=', id).where('user_id', '=', caller.user_id).returning('id').executeTakeFirst()
   if (!deleted) throw notFound('Repeat')
+}
+
+// A repeat copies a purchase only when it names who is paid, and keeps the name trimmed.
+function withPayee(template: RepeatTemplate): RepeatTemplate {
+  const merchant = payee(template.merchant)
+  if (!merchant) throw invalid('merchant_required', 'This purchase has no merchant. A recurring bill names who is paid: set the purchase\'s merchant first.')
+  return { ...template, merchant }
 }
 
 function checkSchedule(schedule: Schedule): Schedule {

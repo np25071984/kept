@@ -40,9 +40,10 @@ const Schedule = z.object({
   ends_on: LocalDate.nullish(),
   remaining: z.number().int().min(0).nullish().describe('How many more times it repeats.'),
 })
-export const RepeatBody = Schedule.extend({ transaction_id: Id.describe('The first occurrence; the repeat copies it.') })
+export const RepeatBody = Schedule.extend({ transaction_id: Id.describe('The first occurrence; the repeat copies it. It must have a merchant.') })
 export const RepeatPatch = Schedule.partial().extend({
   amount: Amount.optional(),
+  merchant: z.string().optional().describe('Who is paid, from the next date. Can\'t be removed.'),
   paused: z.boolean().optional(),
   transaction_id: Id.optional().describe('Copy this purchase\'s merchant, amount, line items, cost centers, notes and privacy into the repeat. It must be one of the repeat\'s own purchases.'),
 })

@@ -37,6 +37,11 @@ export function templateFrom(purchase: {
   }
 }
 
+// Every recurring bill names who is paid, so matching can tell its charges apart (VISION.md §3.5). Null when it names none.
+export function payee(merchant: string | null | undefined): string | null {
+  return merchant?.trim() || null
+}
+
 export interface RepeatState extends Schedule {
   next_date: LocalDate
   ends_on: LocalDate | null
