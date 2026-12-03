@@ -364,8 +364,6 @@ export const ru: Record<string, string> = {
   'A shared bill counts toward each by its share.': 'Общий счёт делится по долям.',
   'Where you shopped most': 'Где вы покупали больше всего',
   'What you watched': 'За чем вы следили',
-  'Answered for {pct}% of the spending it could be in.': 'Ответ есть для {pct}% трат, где это могло быть.',
-  'About {amount} if the rest was alike.': 'Около {amount}, если остальное было таким же.',
   'See it in Reports': 'Открыть в отчётах',
   'Your year in review, on January 2': 'Итоги года, 2 января',
   'The year in review is on until you turn it off, and comes only after a year with purchases in at least three months.': 'Итоги года включены, пока вы их не отключите, и приходят, только если покупки были хотя бы в трёх месяцах года.',

@@ -280,7 +280,6 @@ a.hbar:hover > span:first-child, a.hbar:focus-visible > span:first-child { text-
 .shown .review-bar .fill { transform: none; }
 .review-watched { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
 .review-watched li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
-.review-watched li .small { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) {
   .reveal { transition: none; opacity: 1; transform: none; }
   .review-month .fill, .review-bar .fill { transition: none; transform: none; }

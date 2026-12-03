@@ -8046,24 +8046,15 @@
                           },
                           "total": {
                             "type": "number"
-                          },
-                          "checked_share": {
-                            "nullable": true,
-                            "type": "number"
-                          },
-                          "estimate": {
-                            "nullable": true,
-                            "type": "number"
                           }
                         },
                         "required": [
                           "group",
-                          "total",
-                          "checked_share",
-                          "estimate"
+                          "total"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "Each watched group's total in the purchases where it was answered."
                     }
                   },
                   "required": [

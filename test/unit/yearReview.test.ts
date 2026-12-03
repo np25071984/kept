@@ -60,9 +60,9 @@ describe('buildReview', () => {
     expect(buildReview(input(lines, { first_purchase: '2024-06-01', previous: 0 })).previous).toBeNull()
   })
 
-  it('leaves out watched groups with nothing to show', () => {
+  it('gives each watched group what was recorded, with no estimate, and leaves out the empty ones', () => {
     const watched = [{ group: 'Snacks', total: 0, checked_share: null, estimate: null }, { group: 'Beer', total: 0, checked_share: 1, estimate: 0 }, { group: 'Wine', total: 500, checked_share: 0.5, estimate: 1000 }]
-    expect(buildReview(input([line('2026-01-01', 1, 'A')], { watched })).watched.map((w) => w.group)).toEqual(['Beer', 'Wine'])
+    expect(buildReview(input([line('2026-01-01', 1, 'A')], { watched })).watched).toEqual([{ group: 'Wine', total: 500 }])
   })
 })
 

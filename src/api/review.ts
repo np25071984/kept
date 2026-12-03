@@ -19,5 +19,5 @@ export const Review = z.object({
   other_categories: z.number().describe('The categories past the ones listed, together.'),
   people: z.array(z.object({ name: z.string(), amount: z.number() })).describe('The ten largest people & things, a shared bill counted by its share.'),
   merchants: z.array(z.object({ name: z.string(), amount: z.number(), purchases: z.number().int() })),
-  watched: z.array(z.object({ group: z.string(), total: z.number(), checked_share: z.number().nullable(), estimate: z.number().nullable() })),
+  watched: z.array(z.object({ group: z.string(), total: z.number() })).describe('Each watched group\'s total in the purchases where it was answered.'),
 })

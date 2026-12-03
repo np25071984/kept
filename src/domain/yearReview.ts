@@ -48,7 +48,8 @@ export interface YearReview {
   other_categories: Cents
   people: { name: string; amount: Cents }[]
   merchants: { name: string; amount: Cents; purchases: number }[]
-  watched: Coverage[]
+  // What each watched group came to in the purchases where it was answered; no estimate for the rest.
+  watched: { group: string; total: Cents }[]
 }
 
 // The ended years a member has a review for, newest first: years before today's with purchases in enough months.
@@ -121,7 +122,7 @@ export function buildReview(input: ReviewInput): YearReview {
     other_categories: total - listed.reduce((sum, c) => sum + c.amount, 0),
     people: rank([...people.values()]).filter((p) => p.amount > 0).slice(0, REVIEW_PEOPLE),
     merchants: merchants.rows().filter((m) => m.amount > 0).slice(0, REVIEW_MERCHANTS),
-    watched: input.watched.filter((w) => w.total > 0 || (w.checked_share ?? 0) > 0),
+    watched: input.watched.filter((w) => w.total > 0).map(({ group, total }) => ({ group, total })),
   }
 }
 

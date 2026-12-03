@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, type Review } from '../api.js'
-import { coverageNote } from '../lib/reports.js'
 import { startedMonth } from '../../../src/domain/yearReview.js'
 import { barWidth, eased, perWeek } from '../lib/review.js'
 import { formatMoney } from '../lib/money.js'
@@ -113,18 +112,12 @@ function Story({ review }: { review: Review }) {
         <section className="section reveal">
           <h2>{t('What you watched')}</h2>
           <ul className="review-watched">
-            {review.watched.map((w) => {
-              const note = coverageNote(w.checked_share)
-              return (
-                <li key={w.group}>
-                  <span>{w.group.split('/').at(-1)}</span>
-                  <strong className="num">{note === 'complete' ? '' : t('at least ')}{money(w.total)}</strong>
-                  {note !== 'complete' && w.checked_share != null && (
-                    <span className="small muted">{t('Answered for {pct}% of the spending it could be in.', { pct: Math.round(w.checked_share * 100) })}{w.estimate != null && ` ${t('About {amount} if the rest was alike.', { amount: money(w.estimate) })}`}</span>
-                  )}
-                </li>
-              )
-            })}
+            {review.watched.map((w) => (
+              <li key={w.group}>
+                <span>{w.group.split('/').at(-1)}</span>
+                <strong className="num">{money(w.total)}</strong>
+              </li>
+            ))}
           </ul>
         </section>
       )}
