@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { inHousehold, type Tx } from '../../src/db/db.js'
+import type { Caller } from '../../src/ledger/caller.js'
+import { callerFor } from '../../src/ledger/households.js'
 import { sendDueSummaries } from '../../src/ledger/summaryEmails.js'
+import { getYearReview, listReviews } from '../../src/ledger/yearReview.js'
 import { client, newHousehold, startHarness, type Harness } from './helpers.js'
 
 // January 2, 2026 at 20:30 in New York, the households' time zone: the review of 2025 is due.
@@ -30,20 +34,32 @@ describe('year in review', () => {
 
   afterAll(() => h.close())
 
-  it('lists the ended years with three months of purchases and builds the member\'s own year', async () => {
-    expect((await sam.get('/api/v1/reviews')).body).toEqual({ years: [2025] })
-    expect((await alex.get('/api/v1/reviews')).body).toEqual({ years: [] })
-    const review = await sam.get('/api/v1/reviews/2025')
-    expect(review.status).toBe(200)
-    expect(review.body).toMatchObject({
-      year: 2025, currency: 'USD', total: 160, purchases: 4, started: '2025-03', previous: null,
-      busiest: { month: '2025-03', amount: 100 },
-      categories: [{ name: 'Groceries', amount: 110, purchases: 3, average: 36.67 }, { name: 'Car', amount: 50, purchases: 1, average: 50 }],
-      people: [{ name: 'Kia', amount: 50 }],
-      merchants: [{ name: 'Costco', amount: 100, purchases: 2 }, { name: 'Shell', amount: 50, purchases: 1 }, { name: 'Bodega', amount: 10, purchases: 1 }],
+  // The ledger, at a time in the review's days; the API answers for the real clock.
+  const asMember = async <T>(name: string, read: (tx: Tx, caller: Caller) => Promise<T>) => {
+    const user = await h.owner.selectFrom('users').select(['id', 'household_id']).where('name', '=', name).executeTakeFirstOrThrow()
+    const caller = (await callerFor(h.db, user.id))!
+    return inHousehold(h.db, user.household_id, (tx) => read(tx, caller))
+  }
+
+  it('opens the member\'s own year for ten days from January 2', async () => {
+    const opened = new Date('2026-01-05T15:00:00Z')
+    expect(await asMember('Sam', (tx, caller) => listReviews(tx, caller, opened))).toEqual([2025])
+    expect(await asMember('Alex', (tx, caller) => listReviews(tx, caller, opened))).toEqual([])
+    expect(await asMember('Sam', (tx, caller) => listReviews(tx, caller, new Date('2026-01-13T15:00:00Z')))).toEqual([])
+    const review = await asMember('Sam', (tx, caller) => getYearReview(tx, caller, 2025, opened))
+    expect(review).toMatchObject({
+      year: 2025, total: 16000, purchases: 4, started: '2025-03', previous: null,
+      busiest: { month: '2025-03', amount: 10000 },
+      categories: [{ name: 'Groceries', amount: 11000, purchases: 3, average: 3667 }, { name: 'Car', amount: 5000, purchases: 1, average: 5000 }],
+      people: [{ name: 'Kia', amount: 5000 }],
+      merchants: [{ name: 'Costco', amount: 10000, purchases: 2 }, { name: 'Shell', amount: 5000, purchases: 1 }, { name: 'Bodega', amount: 1000, purchases: 1 }],
     })
-    expect((await alex.get('/api/v1/reviews/2025')).status).toBe(404)
-    expect((await sam.get('/api/v1/reviews/2026')).status).toBe(404)
+  })
+
+  it('is closed through the API outside those days', async () => {
+    // The real clock is past January 12, 2026.
+    expect((await sam.get('/api/v1/reviews')).body).toEqual({ years: [] })
+    expect((await sam.get('/api/v1/reviews/2025')).status).toBe(404)
   })
 
   it('emails every member with enough of a year, unasked, once', async () => {

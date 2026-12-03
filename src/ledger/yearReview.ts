@@ -3,7 +3,7 @@ import type { Tx } from '../db/db.js'
 import { computeCoverage, type CoverageTransaction } from '../domain/coverage.js'
 import { todayIn } from '../domain/dates.js'
 import { numericToCents } from '../domain/money.js'
-import { buildReview, reviewYears, type YearReview } from '../domain/yearReview.js'
+import { buildReview, openReviewYear, reviewYears, type YearReview } from '../domain/yearReview.js'
 import type { Caller } from './caller.js'
 import { notFound } from './errors.js'
 import { loadLines } from './lines.js'
@@ -11,15 +11,18 @@ import { watchedGroups } from './watches.js'
 
 // The year in review (VISION.md §4.C, "Year in review"): the caller's own purchases only, private ones included.
 
-// The ended years the caller has a review for, newest first.
+// The caller's open review: the year just ended, during the review's days, when the caller has enough of it. Empty
+// otherwise. Nothing is stored for a review, so closing it takes nothing away from the purchases it was built from.
 export async function listReviews(tx: Tx, caller: Caller, now = new Date()): Promise<number[]> {
+  const year = openReviewYear(caller.timezone, now)
+  if (year == null) return []
   const months = await sql<{ month: string }>`
     select distinct to_char(date, 'YYYY-MM') as month from transactions where spent_by = ${caller.user_id}
   `.execute(tx)
-  return reviewYears(months.rows.map((r) => r.month), todayIn(caller.timezone, now))
+  return reviewYears(months.rows.map((r) => r.month), todayIn(caller.timezone, now)).filter((y) => y === year)
 }
 
-// 404 for a year that hasn't ended or has purchases in too few months.
+// 404 outside the review's days and for a year with purchases in too few months.
 export async function getYearReview(tx: Tx, caller: Caller, year: number, now = new Date()): Promise<YearReview> {
   if (!(await listReviews(tx, caller, now)).includes(year)) throw notFound('Review')
   const from = `${year}-01-01`

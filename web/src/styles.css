@@ -258,29 +258,57 @@ a.hbar:hover > span:first-child, a.hbar:focus-visible > span:first-child { text-
   .folder-tabs .short { display: inline; }
 }
 
-/* The year in review (pages/Review.tsx): each .reveal fades in once scrolled to, then its bars grow one after another. */
-.review { max-width: 640px; }
-.review-hero { padding: 24px 0 32px; }
-.review-hero p { margin: 0 0 6px; }
-.review-total { font-size: clamp(36px, 9vw, 56px); font-weight: 700; line-height: 1.1; text-align: left; color: var(--accent); }
-.reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.6s ease, transform 0.6s ease; }
-.reveal.shown { opacity: 1; transform: none; }
-.review-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 160px; margin-top: 12px; }
-.review-month { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; }
-.review-month .col { position: relative; }
-.review-month .fill { position: absolute; left: 15%; right: 15%; bottom: 0; height: var(--h); background: var(--accent); opacity: 0.55; border-radius: 4px 4px 0 0; transform: scaleY(0); transform-origin: bottom; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 60ms + 0.2s); }
-.review-month.top .fill { opacity: 1; }
-.shown .review-month .fill { transform: none; }
-.review-bars { display: grid; gap: 12px; margin-top: 8px; }
-.review-bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 14px; }
-.review-bar .track { grid-column: 1 / -1; height: 10px; }
-.review-bar .fill { display: block; height: 100%; width: var(--w); background: var(--accent); border-radius: 0 4px 4px 0; transform: scaleX(0); transform-origin: left; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 80ms + 0.2s); }
-.review-bar.muted .fill { opacity: 0.45; }
-.review-bar .note { grid-column: 1 / -1; }
-.shown .review-bar .fill { transform: none; }
-.review-watched { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-.review-watched li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+/* The year in review (pages/Review.tsx): a story over the whole screen. Each slide waits below, rises in when it
+   arrives and leaves upwards; its lines (.in) rise one after another by --d, its bars grow by --i. */
+.review-link { font-weight: 600; color: var(--accent) !important; }
+.story { position: fixed; inset: 0; z-index: 50; background: var(--bg); color: var(--fg); overflow: hidden; touch-action: none; overscroll-behavior: none; user-select: none; transition: background-color 0.6s ease, color 0.6s ease; }
+.story.accent { background: var(--accent); color: var(--accent-fg); }
+.story-close { position: absolute; top: 14px; right: 14px; z-index: 2; border: 0; background: none; color: inherit; padding: 8px; border-radius: 50%; }
+.story-dots { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+.story-dots span { width: 18px; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.25; transition: opacity 0.3s, width 0.3s; }
+.story-dots span.seen { opacity: 0.55; }
+.story-dots span.on { opacity: 1; width: 28px; }
+.story-hint { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: 0.7; animation: hint 2s ease-in-out 2s infinite; }
+@keyframes hint { 50% { transform: translateY(-6px); } }
+.slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 64px 28px 56px; opacity: 0; transform: translateY(8vh); transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+.slide.past { transform: translateY(-8vh); }
+.slide.active { opacity: 1; transform: none; pointer-events: auto; }
+.slide-body { width: 100%; max-width: 560px; display: grid; gap: 12px; }
+.slide .in { opacity: 0; transform: translateY(18px); }
+.slide.active .in { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--d, 0) * 0.18s + 0.2s); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.slide .kicker { font-size: 15px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.75; }
+.slide .headline { font-size: clamp(32px, 8vw, 52px); font-weight: 700; line-height: 1.1; }
+.slide .huge { font-size: clamp(44px, 13vw, 84px); font-weight: 800; line-height: 1; text-align: left; letter-spacing: -0.02em; }
+.slide .big { font-size: clamp(28px, 7vw, 40px); font-weight: 700; text-align: left; }
+.slide .lead { font-size: clamp(18px, 4.5vw, 22px); }
+.slide .note { font-size: 14px; opacity: 0.7; }
+.slide .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.slide .actions .button { padding: 10px 18px; border-radius: 8px; background: var(--accent-fg); color: var(--accent); font-weight: 600; text-decoration: none; }
+.slide .actions button { padding: 10px 18px; background: none; border-color: currentColor; color: inherit; }
+.story-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
+.story-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 20px; font-weight: 600; }
+.story-list li .note { grid-column: 1 / -1; font-weight: 400; }
+.story-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; height: 38vh; max-height: 300px; margin: 12px 0; }
+.story-month { display: grid; grid-template-rows: 1fr auto; text-align: center; gap: 6px; }
+.story-month .col { position: relative; }
+.story-month .fill { position: absolute; left: 12%; right: 12%; bottom: 0; height: var(--h); background: var(--accent); opacity: 0.4; border-radius: 4px 4px 0 0; transform: scaleY(0); transform-origin: bottom; }
+.slide.active .story-month .fill { animation: grow-up 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 0.08s + 0.3s); }
+.slide.active .story-month.top .fill { animation: grow-up 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both, light 0.6s ease 1.6s both; animation-delay: calc(var(--i) * 0.08s + 0.3s), 1.6s; }
+@keyframes grow-up { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes light { to { opacity: 1; } }
+.story-month .label { font-size: 11px; opacity: 0.7; }
+.story-bars { display: grid; gap: 16px; margin-top: 8px; }
+.story-bar { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 20px; font-weight: 600; }
+.story-bar .track { grid-column: 1 / -1; height: 12px; }
+.story-bar .fill { display: block; height: 100%; width: var(--w); background: var(--accent); border-radius: 0 6px 6px 0; transform: scaleX(0); transform-origin: left; }
+.slide.active .story-bar .fill { animation: grow-right 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 0.12s + 0.35s); }
+@keyframes grow-right { from { transform: scaleX(0); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .reveal { transition: none; opacity: 1; transform: none; }
-  .review-month .fill, .review-bar .fill { transition: none; transform: none; }
+  .story, .slide, .story-dots span { transition: none; }
+  .story-hint { animation: none; }
+  .slide .in, .story-month .fill, .story-bar .fill { opacity: 1; transform: none; }
+  .story-month .fill { opacity: 0.4; }
+  .story-month.top .fill { opacity: 1; }
+  .slide.active .in, .slide.active .story-month .fill, .slide.active .story-bar .fill, .slide.active .story-month.top .fill { animation: none; }
 }

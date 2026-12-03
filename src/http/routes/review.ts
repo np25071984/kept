@@ -5,11 +5,11 @@ import type { App, RouteDeps } from '../app.js'
 
 export function reviewRoutes(app: App, { run }: RouteDeps) {
   app.get('/api/v1/reviews', {
-    schema: { tags: ['summary'], summary: 'The years the caller has a year in review for.', response: { 200: ReviewYears } },
+    schema: { tags: ['summary'], summary: 'The year whose review is open for the caller, if any.', response: { 200: ReviewYears } },
   }, async (request) => ({ years: await run(request, (tx, caller) => listReviews(tx, caller)) }))
 
   app.get('/api/v1/reviews/:year', {
-    schema: { tags: ['summary'], summary: 'The caller\'s year in review, from their own purchases, private ones included. 404 for a year not ended or with purchases in fewer than three months.', params: ReviewParams, response: { 200: Review } },
+    schema: { tags: ['summary'], summary: 'The caller\'s year in review, from their own purchases, private ones included. 404 outside its ten days in January or for a year with purchases in fewer than three months.', params: ReviewParams, response: { 200: Review } },
   }, async (request) => run(request, async (tx, caller) => {
     const review = await getYearReview(tx, caller, request.params.year)
     const money = <T extends { amount: number }>(row: T) => ({ ...row, amount: fromCents(row.amount) })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReview, reviewYears, yearEmail, type ReviewInput, type ReviewLine } from '../../src/domain/yearReview.js'
+import { buildReview, openReviewYear, reviewYears, yearEmail, type ReviewInput, type ReviewLine } from '../../src/domain/yearReview.js'
 import { yearReviewEmail } from '../../src/mail/templates.js'
 
 let id = 0
@@ -8,6 +8,17 @@ const line = (date: string, amount: number, category: string, over: Partial<Revi
 
 const input = (lines: ReviewLine[], over: Partial<ReviewInput> = {}): ReviewInput =>
   ({ year: 2026, lines, previous: 0, first_purchase: lines[0]?.date ?? '2026-01-01', watched: [], ...over })
+
+describe('openReviewYear', () => {
+  const NY = 'America/New_York'
+  it('opens the year just ended at 20:00 on January 2 and closes it ten days later', () => {
+    expect(openReviewYear(NY, new Date('2027-01-03T00:59:00Z'))).toBeNull()
+    expect(openReviewYear(NY, new Date('2027-01-03T01:00:00Z'))).toBe(2026)
+    expect(openReviewYear(NY, new Date('2027-01-13T00:59:00Z'))).toBe(2026)
+    expect(openReviewYear(NY, new Date('2027-01-13T01:00:00Z'))).toBeNull()
+    expect(openReviewYear(NY, new Date('2026-12-31T12:00:00Z'))).toBeNull()
+  })
+})
 
 describe('reviewYears', () => {
   it('lists ended years with purchases in at least three months, newest first', () => {

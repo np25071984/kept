@@ -1,182 +1,254 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { api, ApiError, type Review } from '../api.js'
+import { X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { startedMonth } from '../../../src/domain/yearReview.js'
-import { barWidth, eased, perWeek } from '../lib/review.js'
+import { api, ApiError, type Review } from '../api.js'
+import { barWidth, eased, gestureStep, percentOf, perWeek, step, storySlides, type Slide } from '../lib/review.js'
 import { formatMoney } from '../lib/money.js'
 import { useLoad } from '../session.js'
 import { locale, plural, t } from '../i18n.js'
 
-// The year in review (VISION.md §4.C, "Year in review"): the member's own year, revealed section by section as it
-// scrolls into view. With reduced motion every section shows finished.
+// The year in review (VISION.md §4.C, "Year in review"): a story over the whole screen, one fact a slide. A scroll, a
+// swipe, a tap or a key moves one slide; each slide plays its animation when it arrives. With reduced motion the
+// slides still change, finished.
 
-const COUNT_MS = 1400
+const COUNT_MS = 1600
+// A scroll right after a slide change is the same gesture still going: trackpads send wheel events for a second after
+// the fingers lift.
+const SETTLE_MS = 900
 
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-
 const monthName = (ym: string, style: 'short' | 'long') => new Intl.DateTimeFormat(locale(), { month: style, timeZone: 'UTC' }).format(new Date(`${ym}-01T00:00:00Z`))
+const purchases = (n: number) => plural(n, ['{n} purchase', '{n} purchases'], ['{n} покупка', '{n} покупки', '{n} покупок'])
+// The slides that fill the screen with the accent colour.
+const ACCENT: Slide[] = ['intro', 'total', 'outro']
 
 export function ReviewPage() {
   const { year: param } = useParams()
   const year = Number(param)
   const review = useLoad(() => api.review(year).catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e))), [year])
-  const years = useLoad(() => api.reviews(), [])
-  const others = (years.data ?? []).filter((y) => y !== year)
+  if (review.error) return <p className="error">{review.error}</p>
+  if (review.data === null) return <Closed />
+  if (!review.data) return <p className="muted">{t('Loading…')}</p>
+  return <Story review={review.data} />
+}
+
+function Closed() {
   return (
-    <div className="review">
-      {review.error && <p className="error">{review.error}</p>}
-      {review.data === null && (
-        <>
-          <div className="page-head"><h1>{t('Your {year} in review', { year: param ?? '' })}</h1></div>
-          <p className="muted">{t('A review needs a year that has ended, with your purchases in at least three of its months.')}</p>
-        </>
-      )}
-      {review.data && <Story review={review.data} />}
-      {others.length > 0 && (
-        <p className="small muted">{t('Other years:')} {others.map((y, i) => <span key={y}>{i > 0 && ', '}<Link to={`/review/${y}`}>{y}</Link></span>)}</p>
-      )}
-    </div>
+    <>
+      <div className="page-head"><h1>{t('This review has closed')}</h1></div>
+      <p className="muted">{t('Each January, for ten days, Kept tells the story of the year just ended. Your purchases stay in My purchases and Reports.')}</p>
+      <p><Link to="/reports/mine">{t('Open Reports')}</Link></p>
+    </>
   )
 }
 
 function Story({ review }: { review: Review }) {
-  const money = (n: number) => formatMoney(n, review.currency)
-  const root = useReveal(review.year)
-  const total = useCountUp(review.total)
-  const since = review.started && startedMonth(review.started, locale())
-  const before = String(review.year - 1)
-  const diff = review.previous == null ? null : review.total - review.previous
-  const largestMonth = Math.max(0, ...review.months.map((m) => m.amount))
-  const largestCategory = review.categories[0]?.amount ?? 0
-  const largestPerson = review.people[0]?.amount ?? 0
-  const largestMerchant = review.merchants[0]?.amount ?? 0
-  return (
-    <div ref={root}>
-      <section className="review-hero reveal">
-        <p className="muted">{t('Your {year} in review', { year: review.year })}</p>
-        <p className="review-total num" aria-label={money(review.total)}>{money(total)}</p>
-        <p>{plural(review.purchases, ['on {n} purchase', 'on {n} purchases'], ['на {n} покупку', 'на {n} покупки', 'на {n} покупок'])}{', '}{t('about {n} a week', { n: perWeek(review.purchases, review.year, review.started) })}</p>
-        {since && <p className="muted small">{t('Since you started in {month}.', { month: since })}</p>}
-        {diff != null && (
-          <p className="muted">{diff === 0 ? t('The same as in {year}.', { year: before }) : t(diff > 0 ? '{amount} more than in {year}.' : '{amount} less than in {year}.', { amount: money(Math.abs(diff)), year: before })}</p>
-        )}
-      </section>
+  const navigate = useNavigate()
+  const slides = storySlides(review)
+  const [index, setIndex] = useState(0)
+  const settled = useRef(0)
+  const stage = useRef<HTMLDivElement>(null)
+  const go = useCallback((delta: number, wheel = false) => {
+    const now = performance.now()
+    if (wheel && now < settled.current) return
+    settled.current = now + SETTLE_MS
+    setIndex((i) => step(i, delta, slides.length))
+  }, [slides.length])
+  const close = useCallback(() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/purchases')), [navigate])
 
-      <section className="section reveal">
-        <h2>{t('Month by month')}</h2>
-        {review.busiest && <p>{t('Your busiest month was {month}, with {amount}.', { month: monthName(review.busiest.month, 'long'), amount: money(review.busiest.amount) })}</p>}
-        <div className="review-months" role="img" aria-label={t('Spending per month')}>
+  // The story owns the screen: the page under it doesn't scroll.
+  useEffect(() => {
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
+
+  useEffect(() => {
+    const keys = (event: KeyboardEvent) => {
+      if ((event.target as Element).closest?.('a, button') && (event.key === 'Enter' || event.key === ' ')) return
+      if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Enter'].includes(event.key)) go(1)
+      else if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key)) go(-1)
+      else if (event.key === 'Escape') close()
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', keys)
+    // Not passive, so the wheel moves the story instead of the page.
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault()
+      if (Math.abs(event.deltaY) >= 4) go(event.deltaY > 0 ? 1 : -1, true)
+    }
+    const element = stage.current
+    element?.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      window.removeEventListener('keydown', keys)
+      element?.removeEventListener('wheel', wheel)
+    }
+  }, [go, close])
+
+  // A swipe or a tap, from a finger or a mouse; links and buttons keep their own clicks.
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const pointerDown = (event: React.PointerEvent) => {
+    start.current = (event.target as Element).closest('a, button') ? null : { x: event.clientX, y: event.clientY }
+  }
+  const pointerUp = (event: React.PointerEvent) => {
+    if (!start.current) return
+    const delta = gestureStep(event.clientX - start.current.x, event.clientY - start.current.y, event.clientX, window.innerWidth)
+    start.current = null
+    go(delta)
+  }
+
+  const slide = slides[index]!
+  return (
+    <div className={`story${ACCENT.includes(slide) ? ' accent' : ''}`} ref={stage} onPointerDown={pointerDown} onPointerUp={pointerUp}
+      role="region" aria-roledescription={t('story')} aria-label={t('Your {year}', { year: review.year })}>
+      <button type="button" className="story-close" onClick={close} aria-label={t('Close')} title={t('Close')}><X size={22} aria-hidden="true" /></button>
+      <div className="story-dots" aria-hidden="true">{slides.map((s, i) => <span key={s} className={i === index ? 'on' : i < index ? 'seen' : undefined} />)}</div>
+      {slides.map((s, i) => (
+        <section key={s} className={`slide${i === index ? ' active' : i < index ? ' past' : ''}`} inert={i !== index} aria-live={i === index ? 'polite' : undefined}>
+          <div className="slide-body"><SlideContent slide={s} review={review} active={i === index} onClose={close} /></div>
+        </section>
+      ))}
+      {index === 0 && <p className="story-hint">{t('Scroll, swipe or tap')}</p>}
+    </div>
+  )
+}
+
+// One line that rises in after the ones before it.
+function In({ order = 0, className, children }: { order?: number; className?: string; children: ReactNode }) {
+  return <div className={`in${className ? ` ${className}` : ''}`} style={{ '--d': order } as CSSProperties}>{children}</div>
+}
+
+function SlideContent({ slide, review, active, onClose }: { slide: Slide; review: Review; active: boolean; onClose: () => void }) {
+  const money = (n: number) => formatMoney(n, review.currency)
+  const year = review.year
+  const before = String(year - 1)
+  const [top, ...rest] = review.categories
+  switch (slide) {
+    case 'intro':
+      return <>
+        <In className="kicker">{t('Your {year}', { year })}</In>
+        <In order={1} className="headline">{t('A year of spending, told in a minute.')}</In>
+        <In order={2} className="lead">{t('Let\'s look back.')}</In>
+      </>
+    case 'total':
+      return <>
+        <In className="kicker">{t('In {year} you spent', { year })}</In>
+        <In order={1} className="huge num"><CountUp value={review.total} active={active} format={money} /></In>
+        <In order={4} className="lead">{purchases(review.purchases)}{', '}{t('about {n} a week', { n: perWeek(review.purchases, year, review.started) })}</In>
+        {review.started && <In order={5} className="note">{t('Since you started in {month}.', { month: startedMonth(review.started, locale()) })}</In>}
+      </>
+    case 'months': {
+      const largest = Math.max(0, ...review.months.map((m) => m.amount))
+      return <>
+        <In className="kicker">{t('Month by month')}</In>
+        <div className="story-months" role="img" aria-label={t('Spending per month')}>
           {review.months.map((m, i) => (
-            <div key={m.month} className={`review-month${m.month === review.busiest?.month ? ' top' : ''}`} title={`${monthName(m.month, 'long')}: ${money(m.amount)}`}>
-              <span className="col"><span className="fill" style={{ '--h': `${barWidth(m.amount, largestMonth)}%`, '--i': i } as React.CSSProperties} /></span>
-              <span className="small muted">{monthName(m.month, 'short')}</span>
+            <div key={m.month} className={`story-month${m.month === review.busiest?.month ? ' top' : ''}`}>
+              <span className="col"><span className="fill" style={{ '--h': `${barWidth(m.amount, largest)}%`, '--i': i } as CSSProperties} /></span>
+              <span className="label">{monthName(m.month, 'short')}</span>
             </div>
           ))}
         </div>
-      </section>
-
-      <section className="section reveal">
-        <h2>{t('Where it went')}</h2>
-        <div className="review-bars">
-          {review.categories.map((c, i) => (
-            <Row key={c.name} index={i} name={c.name} amount={money(c.amount)} width={barWidth(c.amount, largestCategory)}
-              note={`${plural(c.purchases, ['{n} purchase', '{n} purchases'], ['{n} покупка', '{n} покупки', '{n} покупок'])} · ${t('average {amount}', { amount: money(c.average) })}`} />
-          ))}
-          {review.other_categories > 0 && <Row index={review.categories.length} name={t('Everything else')} amount={money(review.other_categories)} width={barWidth(review.other_categories, largestCategory)} muted />}
-        </div>
-      </section>
-
-      {review.people.length > 0 && (
-        <section className="section reveal">
-          <h2>{t('People & things')}</h2>
-          <p className="muted small">{t('A shared bill counts toward each by its share.')}</p>
-          <div className="review-bars">
-            {review.people.map((p, i) => <Row key={p.name} index={i} name={p.name} amount={money(p.amount)} width={barWidth(p.amount, largestPerson)} />)}
-          </div>
-        </section>
-      )}
-
-      {review.merchants.length > 0 && (
-        <section className="section reveal">
-          <h2>{t('Where you shopped most')}</h2>
-          <div className="review-bars">
-            {review.merchants.map((m, i) => (
-              <Row key={m.name} index={i} name={m.name} amount={money(m.amount)} width={barWidth(m.amount, largestMerchant)}
-                note={plural(m.purchases, ['{n} purchase', '{n} purchases'], ['{n} покупка', '{n} покупки', '{n} покупок'])} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {review.watched.length > 0 && (
-        <section className="section reveal">
-          <h2>{t('What you watched')}</h2>
-          <ul className="review-watched">
-            {review.watched.map((w) => (
-              <li key={w.group}>
-                <span>{w.group.split('/').at(-1)}</span>
-                <strong className="num">{money(w.total)}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <p className="muted small reveal">{t('Only your purchases, private ones included.')} <Link to={`/reports/mine?period=custom&from=${review.year}-01-01&to=${review.year}-12-31`}>{t('See it in Reports')}</Link></p>
-    </div>
-  )
-}
-
-function Row({ index, name, amount, width, note, muted }: { index: number; name: string; amount: string; width: number; note?: string; muted?: boolean }) {
-  return (
-    <div className={`review-bar${muted ? ' muted' : ''}`}>
-      <span className="name">{name}</span>
-      <span className="val num">{amount}</span>
-      <span className="track"><span className="fill" style={{ '--w': `${width}%`, '--i': index } as React.CSSProperties} /></span>
-      {note && <span className="note small muted">{note}</span>}
-    </div>
-  )
-}
-
-// Marks each .reveal inside the returned element shown once it scrolls into view; all at once with reduced motion or
-// without IntersectionObserver.
-function useReveal(key: unknown) {
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const items = [...(root.current?.querySelectorAll<HTMLElement>('.reveal') ?? [])]
-    if (reducedMotion() || typeof IntersectionObserver === 'undefined') {
-      for (const item of items) item.classList.add('shown')
-      return
+        {review.busiest && <In order={9} className="lead">{t('{month} was your biggest month: {amount}.', { month: monthName(review.busiest.month, 'long'), amount: money(review.busiest.amount) })}</In>}
+      </>
     }
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) if (entry.isIntersecting) {
-        entry.target.classList.add('shown')
-        observer.unobserve(entry.target)
-      }
-    }, { threshold: 0.2 })
-    for (const item of items) observer.observe(item)
-    return () => observer.disconnect()
-  }, [key])
-  return root
+    case 'top_category':
+      return <>
+        <In className="kicker">{t('Most of it went to')}</In>
+        <In order={1} className="headline">{top!.name}</In>
+        <In order={2} className="big num">{money(top!.amount)}</In>
+        <In order={3} className="lead">{t('{pct}% of everything you spent', { pct: percentOf(top!.amount, review.total) })}</In>
+        <In order={4} className="note">{purchases(top!.purchases)} · {t('{amount} each on average', { amount: money(top!.average) })}</In>
+      </>
+    case 'categories':
+      return <>
+        <In className="kicker">{t('Then came')}</In>
+        <ol className="story-list">
+          {rest.slice(0, 5).map((c, i) => (
+            <li key={c.name} className="in" style={{ '--d': i + 1 } as CSSProperties}>
+              <span className="name">{c.name}</span><span className="num">{money(c.amount)}</span>
+              <span className="note">{purchases(c.purchases)} · {t('{amount} each on average', { amount: money(c.average) })}</span>
+            </li>
+          ))}
+        </ol>
+      </>
+    case 'people': {
+      const largest = review.people[0]!.amount
+      return <>
+        <In className="kicker">{t('Who and what it was for')}</In>
+        <div className="story-bars">
+          {review.people.slice(0, 5).map((p, i) => (
+            <div key={p.name} className="story-bar">
+              <span className="name">{p.name}</span><span className="num">{money(p.amount)}</span>
+              <span className="track"><span className="fill" style={{ '--w': `${barWidth(p.amount, largest)}%`, '--i': i } as CSSProperties} /></span>
+            </div>
+          ))}
+        </div>
+        <In order={6} className="note">{t('A shared bill counts toward each by its share.')}</In>
+      </>
+    }
+    case 'merchant': {
+      const [first, ...others] = review.merchants
+      return <>
+        <In className="kicker">{t('Your favourite place')}</In>
+        <In order={1} className="headline">{first!.name}</In>
+        <In order={2} className="lead">{t('{visits}, {amount} in all', { visits: purchases(first!.purchases), amount: money(first!.amount) })}</In>
+        {others.length > 0 && <In order={4} className="note">{t('Then {names}.', { names: others.map((m) => m.name).join(', ') })}</In>}
+      </>
+    }
+    case 'watched':
+      return <>
+        <In className="kicker">{t('What you kept an eye on')}</In>
+        <ol className="story-list">
+          {review.watched.map((w, i) => (
+            <li key={w.group} className="in" style={{ '--d': i + 1 } as CSSProperties}>
+              <span className="name">{w.group.split('/').at(-1)}</span><span className="num">{money(w.total)}</span>
+            </li>
+          ))}
+        </ol>
+      </>
+    case 'change': {
+      const diff = review.total - review.previous!
+      return <>
+        <In className="kicker">{t('Compared with {year}', { year: before })}</In>
+        <In order={1} className="huge num">{diff === 0 ? '=' : `${diff > 0 ? '+' : '−'}${percentOf(Math.abs(diff), review.previous!)}%`}</In>
+        <In order={2} className="lead">{diff === 0 ? t('The same as in {year}.', { year: before }) : t(diff > 0 ? '{amount} more than in {year}.' : '{amount} less than in {year}.', { amount: money(Math.abs(diff)), year: before })}</In>
+      </>
+    }
+    case 'outro':
+      return <>
+        <In className="kicker">{t('Your {year}', { year })}</In>
+        <In order={1} className="headline">{t('That was {year}.', { year })}</In>
+        <In order={2} className="lead">{t('Thanks for keeping track. Here\'s to {next}.', { next: year + 1 })}</In>
+        <In order={3} className="actions">
+          <Link to={`/reports/mine?period=custom&from=${year}-01-01&to=${year}-12-31`} className="button">{t('See {year} in Reports', { year })}</Link>
+          <button type="button" onClick={onClose}>{t('Close')}</button>
+        </In>
+      </>
+  }
 }
 
-// The value, counted up from zero; the value itself with reduced motion.
-function useCountUp(value: number): number {
+// Counts up from zero each time its slide arrives; the value itself with reduced motion.
+function CountUp({ value, active, format }: { value: number; active: boolean; format: (n: number) => string }) {
   const [shown, setShown] = useState(() => (reducedMotion() ? value : 0))
   useEffect(() => {
+    if (!active) return
     if (reducedMotion()) {
       setShown(value)
       return
     }
-    const start = performance.now()
+    const begin = performance.now()
     let frame = 0
     const tick = (now: number) => {
-      const p = eased(now - start, COUNT_MS)
+      const p = eased(now - begin, COUNT_MS)
       setShown(Math.round(value * p * 100) / 100)
       if (p < 1) frame = requestAnimationFrame(tick)
     }
+    setShown(0)
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [value])
-  return shown
+  }, [value, active])
+  return <span aria-label={format(value)}>{format(shown)}</span>
 }

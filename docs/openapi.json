@@ -7816,7 +7816,7 @@
     },
     "/api/v1/reviews": {
       "get": {
-        "summary": "The years the caller has a year in review for.",
+        "summary": "The year whose review is open for the caller, if any.",
         "tags": [
           "summary"
         ],
@@ -7835,7 +7835,7 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
-                      "description": "Ended years with purchases in at least three months, newest first."
+                      "description": "The open review's year, from 20:00 on January 2 for ten days, when the caller has purchases in at least three of its months; otherwise empty."
                     }
                   },
                   "required": [
@@ -7871,7 +7871,7 @@
     },
     "/api/v1/reviews/{year}": {
       "get": {
-        "summary": "The caller's year in review, from their own purchases, private ones included. 404 for a year not ended or with purchases in fewer than three months.",
+        "summary": "The caller's year in review, from their own purchases, private ones included. 404 outside its ten days in January or for a year with purchases in fewer than three months.",
         "tags": [
           "summary"
         ],

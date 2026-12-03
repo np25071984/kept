@@ -19,9 +19,9 @@ export interface SummaryPeriod {
 // 20:00 on the first evening after the period, in the household's time zone: Monday for a week, the 1st for a month.
 // The day after a period ends gives late entries a day to arrive. The year waits a day more, for January 2, past New
 // Year's Day. Due for 24 hours, so a server down at 20:00 still sends.
-const SEND_HOUR = 20
+export const SEND_HOUR = 20
 
-function localHour(timeZone: string, now: Date): number {
+export function localHour(timeZone: string, now: Date): number {
   const hour = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now)
   return Number(hour)
 }

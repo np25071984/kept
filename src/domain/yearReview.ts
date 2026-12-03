@@ -1,7 +1,8 @@
 import type { Coverage } from './coverage.js'
-import type { LocalDate } from './dates.js'
+import { todayIn, type LocalDate } from './dates.js'
 import { allocate, type SpentFor } from './lines.js'
 import type { Cents } from './money.js'
+import { localHour, SEND_HOUR } from './summaryEmail.js'
 
 // The year in review (VISION.md §4.C, "Year in review"): one member's own year, private purchases included.
 
@@ -50,6 +51,19 @@ export interface YearReview {
   merchants: { name: string; amount: Cents; purchases: number }[]
   // What each watched group came to in the purchases where it was answered; no estimate for the rest.
   watched: { group: string; total: Cents }[]
+}
+
+// The review opens with its email, at 20:00 on January 2 in the household's time zone, and closes this many days later.
+export const REVIEW_DAYS = 10
+
+// The year whose review is open at `now`, or null outside its days.
+export function openReviewYear(timeZone: string, now: Date): number | null {
+  const today = todayIn(timeZone, now)
+  const year = Number(today.slice(0, 4))
+  const at = `${today}T${String(localHour(timeZone, now)).padStart(2, '0')}`
+  const hour = String(SEND_HOUR).padStart(2, '0')
+  const closes = `${year}-01-${String(2 + REVIEW_DAYS).padStart(2, '0')}T${hour}`
+  return at >= `${year}-01-02T${hour}` && at < closes ? year - 1 : null
 }
 
 // The ended years a member has a review for, newest first: years before today's with purchases in enough months.

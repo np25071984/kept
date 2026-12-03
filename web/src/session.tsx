@@ -12,6 +12,8 @@ export interface Session {
   unseen: number
   // No assistant connected yet: My purchases and Notifications point to Settings → Assistants & keys.
   needsAssistant: boolean
+  // The year whose review is open for the member: ten days from January 2 (VISION.md §4.C, "Year in review").
+  review: number | null
   refreshUnseen: () => void
   refreshVocabulary: () => void
 }

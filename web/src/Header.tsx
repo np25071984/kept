@@ -7,7 +7,9 @@ import { t } from './i18n.js'
 // The header every signed-in page shares (VISION.md §4.C): pages for looking back, the bell, and the user menu.
 // On a phone one ☰ menu holds the pages and the account links instead.
 export function Header({ onSignOut }: { onSignOut: () => void }) {
-  const { setup, unseen } = useSession()
+  const { setup, unseen, review } = useSession()
+  // Only while the year in review is open.
+  const yours = review != null && <NavLink to={`/review/${review}`} className="review-link">{t('Your {year}', { year: review })}</NavLink>
   const { pathname } = useLocation()
   return (
     <header className="topbar">
@@ -15,6 +17,7 @@ export function Header({ onSignOut }: { onSignOut: () => void }) {
         <Menu label={<MenuIcon size={22} aria-hidden="true" />} ariaLabel={t('Menu')} className="phonemenu" active={false} align="left">
           <NavLink to="/purchases">{t('My purchases')}</NavLink>
           <NavLink to="/recurring">{t('Recurring')}</NavLink>
+          {yours}
           <span className="menu-heading">{t('Reports')}</span>
           <NavLink to="/reports/mine" end={false} className="indent">{t('Mine')}</NavLink>
           <NavLink to="/reports/household" end={false} className="indent">{t('Household')}</NavLink>
@@ -34,6 +37,7 @@ export function Header({ onSignOut }: { onSignOut: () => void }) {
             <NavLink to="/reports/mine" end={false}>{t('Mine')}</NavLink>
             <NavLink to="/reports/household" end={false}>{t('Household')}</NavLink>
           </Menu>
+          {yours}
         </nav>
         <div className="right">
           <NavLink to="/notifications" className="bell" aria-label={unseen ? t('Notifications: {n} waiting', { n: unseen }) : t('Notifications')} title={t('Notifications')}>

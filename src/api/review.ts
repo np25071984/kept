@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 export const ReviewParams = z.object({ year: z.coerce.number().int().min(2000).max(9999) })
 
-export const ReviewYears = z.object({ years: z.array(z.number().int()).describe('Ended years with purchases in at least three months, newest first.') })
+export const ReviewYears = z.object({ years: z.array(z.number().int()).describe('The open review\'s year, from 20:00 on January 2 for ten days, when the caller has purchases in at least three of its months; otherwise empty.') })
 
 export const Review = z.object({
   year: z.number().int(),

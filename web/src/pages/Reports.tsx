@@ -47,8 +47,6 @@ export function ReportsPage({ scope, tab }: { scope: Scope; tab: Tab }) {
     api.summary({ scope, group_by: 'category', ...prev }),
   ]), [scope, groupBy, from, to])
   const caps = useLoad(() => (scope === 'me' ? api.caps() : Promise.resolve([])), [scope])
-  const reviews = useLoad(() => (scope === 'me' ? api.reviews() : Promise.resolve([])), [scope])
-  const review = reviews.data?.[0]
 
   const months = trendData.data ? trend(trendData.data.totals, today) : []
   const average = monthlyAverage(months)
@@ -83,7 +81,6 @@ export function ReportsPage({ scope, tab }: { scope: Scope; tab: Tab }) {
     <>
       <div className="page-head"><h1>{t(scope === 'me' ? 'Reports · Mine' : 'Reports · Household')}</h1></div>
       <p className="muted small">{t(scope === 'me' ? 'Only your purchases, private ones included.' : 'Everyone\'s purchases except private ones. Never broken down by member.')}</p>
-      {review != null && <p><NavLink to={`/review/${review}`}>{t('Your {year} in review', { year: review })}</NavLink></p>}
 
       <section className="section">
         <h2>{t('The trend')}</h2>
