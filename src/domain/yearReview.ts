@@ -52,7 +52,7 @@ export interface YearReview {
   // The categories past the ones listed, together.
   other_categories: Cents
   people: { name: string; amount: Cents }[]
-  // Where the member chose to buy, recurring bills left out, most spent first.
+  // Where the member chose to buy, recurring bills left out: most purchases first, then most spent.
   merchants: { name: string; amount: Cents; purchases: number }[]
   // The largest purchases, recurring bills left out, each with its largest line's top-level category.
   biggest: { merchant: string | null; category: string; amount: Cents; date: LocalDate }[]
@@ -157,7 +157,7 @@ export function buildReview(input: ReviewInput): YearReview {
     categories: listed.map((c) => ({ ...c, average: Math.round(c.amount / c.purchases) })),
     other_categories: total - listed.reduce((sum, c) => sum + c.amount, 0),
     people: rank([...people.values()]).filter((p) => p.amount > 0).slice(0, REVIEW_PEOPLE),
-    merchants: merchants.rows().filter((m) => m.amount > 0).slice(0, REVIEW_MERCHANTS),
+    merchants: merchants.rows().filter((m) => m.amount > 0).sort((a, b) => b.purchases - a.purchases || b.amount - a.amount || a.name.localeCompare(b.name)).slice(0, REVIEW_MERCHANTS),
     biggest: biggest.map((p) => ({ merchant: p.merchant, category: p.largest.category.split('/')[0]!, amount: p.amount, date: p.date })),
     weekdays,
     watched: input.watched.filter((w) => w.total > 0).map(({ group, total }) => ({ group, total })),

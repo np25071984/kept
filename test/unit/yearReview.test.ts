@@ -46,7 +46,8 @@ describe('buildReview', () => {
       { name: 'Home', amount: 999, purchases: 1, average: 999 },
     ])
     expect(review.people).toEqual([{ name: 'Kia', amount: 10500 }, { name: 'Sam', amount: 499 }])
-    expect(review.merchants).toEqual([{ name: 'Shell', amount: 10000, purchases: 1 }, { name: 'Costco', amount: 8000, purchases: 2 }])
+    // Most purchases first: Costco's two beat Shell's one, though Shell cost more.
+    expect(review.merchants).toEqual([{ name: 'Costco', amount: 8000, purchases: 2 }, { name: 'Shell', amount: 10000, purchases: 1 }])
   })
 
   it('leaves recurring bills out of favourite places and biggest purchases, not out of the totals', () => {

@@ -261,8 +261,8 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
             key: m.name,
             body: <>
               <strong>{m.name}</strong>
-              <span className="num">{money(m.amount)}</span>
-              <span className="note">{purchases(m.purchases)}{often && ` · ${often}`}</span>
+              <span>{purchases(m.purchases)}</span>
+              <span className="note">{often ? `${often} · ${money(m.amount)}` : money(m.amount)}</span>
             </>,
           }
         })} />

@@ -8035,7 +8035,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The four merchants with the most spending, recurring bills left out."
+                      "description": "The four merchants bought from most often, recurring bills left out; spending breaks a tie."
                     },
                     "biggest": {
                       "type": "array",
