@@ -22,7 +22,7 @@ const monthName = (ym: string, style: 'short' | 'long') => new Intl.DateTimeForm
 const purchases = (n: number) => plural(n, ['{n} purchase', '{n} purchases'], ['{n} покупка', '{n} покупки', '{n} покупок'])
 // January 1, 2024 was a Monday, so day 0 is Monday as in the review's weekdays.
 const weekdayName = (day: number, style: 'short' | 'long') => new Intl.DateTimeFormat(locale(), { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + day)))
-const dayName = (date: string) => new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+const dayName = (date: string, style: 'short' | 'long' = 'long') => new Intl.DateTimeFormat(locale(), { month: style, day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
 export function ReviewPage() {
   const { year: param } = useParams()
@@ -115,6 +115,28 @@ function Story({ review }: { review: Review }) {
   )
 }
 
+// "About once a week", "about 3 times a month", or null when rarer than about once a month.
+function rateOf(count: number, started: string | null): string | null {
+  const often = howOften(count, started)
+  if (!often) return null
+  if (often.n === 1) return t(often.per === 'week' ? 'about once a week' : 'about once a month')
+  if (often.n === 2) return t(often.per === 'week' ? 'about twice a week' : 'about twice a month')
+  return often.per === 'week'
+    ? plural(often.n, ['about {n} time a week', 'about {n} times a week'], ['примерно {n} раз в неделю', 'примерно {n} раза в неделю', 'примерно {n} раз в неделю'])
+    : plural(often.n, ['about {n} time a month', 'about {n} times a month'], ['примерно {n} раз в месяц', 'примерно {n} раза в месяц', 'примерно {n} раз в месяц'])
+}
+
+// The runners-up under a slide's winner, as cards rising in one after another; nothing when there are none.
+function AlsoWorth({ from, cards }: { from: number; cards: { key: string; body: ReactNode }[] }) {
+  if (cards.length === 0) return null
+  return <>
+    <In order={from} className="also">{t('Also worth mentioning')}</In>
+    <ul className="story-cards">
+      {cards.map((card, i) => <li key={card.key} className="in" style={{ '--d': from + 1 + i } as CSSProperties}>{card.body}</li>)}
+    </ul>
+  </>
+}
+
 // One line that rises in after the ones before it.
 function In({ order = 0, className, children }: { order?: number; className?: string; children: ReactNode }) {
   return <div className={`in${className ? ` ${className}` : ''}`} style={{ '--d': order } as CSSProperties}>{children}</div>
@@ -171,12 +193,20 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
       </>
     }
     case 'biggest': {
-      const big = review.biggest!
+      const [big, ...more] = review.biggest
       return <>
         <In className="kicker">{t('Your biggest purchase')}</In>
-        <In order={1} className="huge num">{money(big.amount)}</In>
-        <In order={2} className="lead">{big.merchant ? t('{merchant}, on {date}', { merchant: big.merchant, date: dayName(big.date) }) : t('On {date}', { date: dayName(big.date) })}</In>
-        <In order={3} className="note">{big.category}</In>
+        <In order={1} className="huge num">{money(big!.amount)}</In>
+        <In order={2} className="lead">{big!.merchant ? t('{merchant}, on {date}', { merchant: big!.merchant, date: dayName(big!.date) }) : t('On {date}', { date: dayName(big!.date) })}</In>
+        <In order={3} className="note">{big!.category}</In>
+        <AlsoWorth from={4} cards={more.map((p) => ({
+          key: `${p.date}${p.merchant}${p.amount}`,
+          body: <>
+            <strong>{p.merchant ?? p.category}</strong>
+            <span className="num">{money(p.amount)}</span>
+            <span className="note">{dayName(p.date, 'short')}{p.merchant && ` · ${p.category}`}</span>
+          </>,
+        }))} />
       </>
     }
     case 'top_category':
@@ -219,18 +249,23 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
     }
     case 'merchant': {
       const [first, ...others] = review.merchants
-      const often = howOften(first!.purchases, review.started)
-      const rate = often && (often.n === 1
-        ? t(often.per === 'week' ? 'about once a week' : 'about once a month')
-        : often.per === 'week'
-          ? plural(often.n, ['about {n} time a week', 'about {n} times a week'], ['примерно {n} раз в неделю', 'примерно {n} раза в неделю', 'примерно {n} раз в неделю'])
-          : plural(often.n, ['about {n} time a month', 'about {n} times a month'], ['примерно {n} раз в месяц', 'примерно {n} раза в месяц', 'примерно {n} раз в месяц']))
+      const rate = rateOf(first!.purchases, review.started)
       return <>
         <In className="kicker">{t('Your favourite place')}</In>
         <In order={1} className="headline">{first!.name}</In>
         <In order={2} className="lead">{rate ? t('{visits}: {rate}.', { visits: purchases(first!.purchases), rate }) : `${purchases(first!.purchases)}.`}</In>
         <In order={3} className="note">{t('{amount} in all', { amount: money(first!.amount) })}</In>
-        {others.length > 0 && <In order={5} className="note">{t('Then {names}.', { names: others.map((m) => m.name).join(', ') })}</In>}
+        <AlsoWorth from={4} cards={others.map((m) => {
+          const often = rateOf(m.purchases, review.started)
+          return {
+            key: m.name,
+            body: <>
+              <strong>{m.name}</strong>
+              <span className="num">{money(m.amount)}</span>
+              <span className="note">{purchases(m.purchases)}{often && ` · ${often}`}</span>
+            </>,
+          }
+        })} />
       </>
     }
     case 'watched':

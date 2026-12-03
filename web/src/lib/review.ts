@@ -11,7 +11,7 @@ export function storySlides(review: Pick<Review, 'categories' | 'people' | 'merc
     'intro', 'total', 'months', 'weekday',
     ...(review.categories.length ? ['top_category' as const] : []),
     ...(review.categories.length > 1 ? ['categories' as const] : []),
-    ...(review.biggest ? ['biggest' as const] : []),
+    ...(review.biggest.length ? ['biggest' as const] : []),
     ...(review.people.length ? ['people' as const] : []),
     ...(review.merchants.length ? ['merchant' as const] : []),
     ...(review.watched.length ? ['watched' as const] : []),

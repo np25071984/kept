@@ -305,6 +305,17 @@ a.hbar:hover > span:first-child, a.hbar:focus-visible > span:first-child { text-
 .story-bar { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 20px; font-weight: 600; }
 .story-bar .track { grid-column: 1 / -1; height: 12px; }
 .story-bar .note { grid-column: 1 / -1; font-weight: 400; }
+.slide .also { margin-top: 20px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.75; }
+/* Three runners-up side by side; on a phone, one a row with the name and amount on the first line. */
+.story-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.story-cards li { display: grid; gap: 2px; align-content: start; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 16px; }
+.story-cards li .num { text-align: left; }
+@media (max-width: 560px) {
+  .story-cards { grid-template-columns: 1fr; gap: 8px; }
+  .story-cards li { grid-template-columns: 1fr auto; padding: 10px 14px; }
+  .story-cards li > :nth-child(2) { text-align: right; }
+  .story-cards li .note { grid-column: 1 / -1; }
+}
 .story-bar .fill { display: block; height: 100%; width: var(--w); background: var(--accent); border-radius: 0 6px 6px 0; transform: scaleX(0); transform-origin: left; }
 .slide.active .story-bar .fill { animation: grow-right 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 0.12s + 0.35s); }
 @keyframes grow-right { from { transform: scaleX(0); } to { transform: none; } }

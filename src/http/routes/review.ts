@@ -24,7 +24,7 @@ export function reviewRoutes(app: App, { run }: RouteDeps) {
       other_categories: fromCents(review.other_categories),
       people: review.people.map(money),
       merchants: review.merchants.map(money),
-      biggest: review.biggest && money(review.biggest),
+      biggest: review.biggest.map(money),
       weekdays: review.weekdays.map(fromCents),
       watched: review.watched.map((w) => ({ ...w, total: fromCents(w.total) })),
     }

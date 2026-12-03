@@ -4,7 +4,7 @@ import { yearReviewEmail } from '../../src/mail/templates.js'
 
 let id = 0
 const line = (date: string, amount: number, category: string, over: Partial<ReviewLine> = {}): ReviewLine =>
-  ({ transaction_id: `t${++id}`, date, amount, category, spent_for: [], merchant: null, ...over })
+  ({ transaction_id: `t${++id}`, date, amount, category, spent_for: [], merchant: null, repeat_id: null, ...over })
 
 const input = (lines: ReviewLine[], over: Partial<ReviewInput> = {}): ReviewInput =>
   ({ year: 2026, lines, previous: 0, first_purchase: lines[0]?.date ?? '2026-01-01', watched: [], ...over })
@@ -49,6 +49,19 @@ describe('buildReview', () => {
     expect(review.merchants).toEqual([{ name: 'Shell', amount: 10000, purchases: 1 }, { name: 'Costco', amount: 8000, purchases: 2 }])
   })
 
+  it('leaves recurring bills out of favourite places and biggest purchases, not out of the totals', () => {
+    const lines = [
+      line('2026-01-01', 200000, 'Home', { merchant: 'Landlord', repeat_id: 'r1' }),
+      line('2026-02-01', 200000, 'Home', { merchant: 'Landlord', repeat_id: 'r1' }),
+      line('2026-02-03', 5000, 'Groceries', { merchant: 'Costco' }),
+    ]
+    const review = buildReview(input(lines))
+    expect(review.total).toBe(405000)
+    expect(review.categories[0]).toMatchObject({ name: 'Home', amount: 400000 })
+    expect(review.merchants.map((m) => m.name)).toEqual(['Costco'])
+    expect(review.biggest.map((p) => p.merchant)).toEqual(['Costco'])
+  })
+
   it('finds the biggest purchase and adds up the days of the week', () => {
     const lines = [
       line('2026-06-13', 20000, 'Travel', { merchant: 'Delta' }),
@@ -58,7 +71,11 @@ describe('buildReview', () => {
     ]
     lines[2]!.transaction_id = lines[1]!.transaction_id
     const review = buildReview(input(lines))
-    expect(review.biggest).toEqual({ merchant: 'Costco', category: 'Groceries', amount: 24000, date: '2026-06-14' })
+    expect(review.biggest).toEqual([
+      { merchant: 'Costco', category: 'Groceries', amount: 24000, date: '2026-06-14' },
+      { merchant: 'Delta', category: 'Travel', amount: 20000, date: '2026-06-13' },
+      { merchant: 'Bodega', category: 'Groceries', amount: 500, date: '2026-06-15' },
+    ])
     // June 13, 2026 is a Saturday.
     expect(review.weekdays).toEqual([500, 0, 0, 0, 0, 20000, 24000])
   })

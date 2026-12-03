@@ -13,6 +13,8 @@ export interface LoadedLine {
   checked_groups: string[]
   merchant: string | null
   spent_by: string
+  // The repeat that logged it, for a recurring bill.
+  repeat_id: string | null
   amount: Cents
   category: string
   item: string | null
@@ -26,7 +28,7 @@ export async function loadLines(tx: Tx, ids: TransactionIds): Promise<LoadedLine
     .selectFrom('transactions')
     .innerJoin('line_items', 'line_items.transaction_id', 'transactions.id')
     .innerJoin('categories', 'categories.id', 'line_items.category_id')
-    .select(['transactions.id as transaction_id', 'transactions.date', 'transactions.checked_groups', 'transactions.merchant', 'transactions.spent_by', 'line_items.id', 'line_items.amount', 'line_items.item', 'categories.path'])
+    .select(['transactions.id as transaction_id', 'transactions.date', 'transactions.checked_groups', 'transactions.merchant', 'transactions.spent_by', 'transactions.repeat_id', 'line_items.id', 'line_items.amount', 'line_items.item', 'categories.path'])
     .where('transactions.id', 'in', ids)
     .execute()
   const shares = rows.length === 0 ? [] : await tx
@@ -44,6 +46,7 @@ export async function loadLines(tx: Tx, ids: TransactionIds): Promise<LoadedLine
     checked_groups: row.checked_groups,
     merchant: row.merchant,
     spent_by: row.spent_by,
+    repeat_id: row.repeat_id,
     amount: numericToCents(row.amount),
     category: row.path,
     item: row.item,

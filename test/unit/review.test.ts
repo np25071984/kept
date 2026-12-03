@@ -29,7 +29,7 @@ describe('the year in review page', () => {
   })
 
   it('leaves out the slides with nothing to show', () => {
-    const empty = { categories: [], people: [], merchants: [], watched: [], previous: null, biggest: null }
+    const empty = { categories: [], people: [], merchants: [], watched: [], previous: null, biggest: [] }
     expect(storySlides(empty)).toEqual(['intro', 'total', 'months', 'weekday', 'outro'])
     const category = { name: 'A', amount: 1, purchases: 1, average: 1 }
     expect(storySlides({ ...empty, categories: [category, category], merchants: [{ name: 'M', amount: 1, purchases: 1 }], previous: 5 }))

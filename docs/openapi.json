@@ -8034,34 +8034,37 @@
                           "purchases"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "The four merchants with the most spending, recurring bills left out."
                     },
                     "biggest": {
-                      "nullable": true,
-                      "description": "The single largest purchase.",
-                      "type": "object",
-                      "properties": {
-                        "merchant": {
-                          "nullable": true,
-                          "type": "string"
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "merchant": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "date": {
+                            "type": "string"
+                          }
                         },
-                        "category": {
-                          "type": "string"
-                        },
-                        "amount": {
-                          "type": "number"
-                        },
-                        "date": {
-                          "type": "string"
-                        }
+                        "required": [
+                          "merchant",
+                          "category",
+                          "amount",
+                          "date"
+                        ],
+                        "additionalProperties": false
                       },
-                      "required": [
-                        "merchant",
-                        "category",
-                        "amount",
-                        "date"
-                      ],
-                      "additionalProperties": false
+                      "description": "The four largest purchases, recurring bills left out."
                     },
                     "weekdays": {
                       "minItems": 7,
