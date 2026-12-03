@@ -49,6 +49,20 @@ describe('buildReview', () => {
     expect(review.merchants).toEqual([{ name: 'Shell', amount: 10000, purchases: 1 }, { name: 'Costco', amount: 8000, purchases: 2 }])
   })
 
+  it('finds the biggest purchase and adds up the days of the week', () => {
+    const lines = [
+      line('2026-06-13', 20000, 'Travel', { merchant: 'Delta' }),
+      line('2026-06-14', 15000, 'Groceries/Alcohol', { merchant: 'Costco' }),
+      line('2026-06-14', 9000, 'Home', { merchant: 'Costco' }),
+      line('2026-06-15', 500, 'Groceries', { merchant: 'Bodega' }),
+    ]
+    lines[2]!.transaction_id = lines[1]!.transaction_id
+    const review = buildReview(input(lines))
+    expect(review.biggest).toEqual({ merchant: 'Costco', category: 'Groceries', amount: 24000, date: '2026-06-14' })
+    // June 13, 2026 is a Saturday.
+    expect(review.weekdays).toEqual([500, 0, 0, 0, 0, 20000, 24000])
+  })
+
   it('counts a purchase once in a category however many of its lines fall there', () => {
     const lines = [line('2026-02-01', 100, 'Groceries'), line('2026-02-01', 300, 'Groceries/Snacks')]
     lines[1]!.transaction_id = lines[0]!.transaction_id

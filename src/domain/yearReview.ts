@@ -49,6 +49,10 @@ export interface YearReview {
   other_categories: Cents
   people: { name: string; amount: Cents }[]
   merchants: { name: string; amount: Cents; purchases: number }[]
+  // The single largest purchase, with its largest line's top-level category.
+  biggest: { merchant: string | null; category: string; amount: Cents; date: LocalDate } | null
+  // Spending by the day of the week it happened on, Monday first.
+  weekdays: Cents[]
   // What each watched group came to in the purchases where it was answered; no estimate for the rest.
   watched: { group: string; total: Cents }[]
 }
@@ -94,6 +98,9 @@ function tally() {
   }
 }
 
+// One purchase, added up from its lines, with the line that decides its category.
+interface Purchase { merchant: string | null; date: LocalDate; amount: Cents; largest: { category: string; amount: Cents } }
+
 // What the review page shows. Categories count at the top level, so a subcategory's spending sits in its parent and
 // the categories add up to the total.
 export function buildReview(input: ReviewInput): YearReview {
@@ -103,7 +110,14 @@ export function buildReview(input: ReviewInput): YearReview {
   const categories = tally()
   const merchants = tally()
   const people = new Map<string, { name: string; amount: Cents }>()
+  const purchases = new Map<string, Purchase>()
+  const weekdays: Cents[] = [0, 0, 0, 0, 0, 0, 0]
   for (const line of lines) {
+    const purchase = purchases.get(line.transaction_id) ?? { merchant: line.merchant, date: line.date, amount: 0, largest: { category: line.category, amount: -Infinity } }
+    purchase.amount += line.amount
+    if (line.amount > purchase.largest.amount) purchase.largest = { category: line.category, amount: line.amount }
+    purchases.set(line.transaction_id, purchase)
+    weekdays[(new Date(`${line.date}T00:00:00Z`).getUTCDay() + 6) % 7]! += line.amount
     const month = line.date.slice(0, 7)
     byMonth.set(month, (byMonth.get(month) ?? 0) + line.amount)
     categories.add(line.category.split('/')[0]!, line.amount, line.transaction_id)
@@ -124,6 +138,7 @@ export function buildReview(input: ReviewInput): YearReview {
   const listed = allCategories.slice(0, REVIEW_CATEGORIES)
   const started = input.first_purchase.startsWith(year) && input.first_purchase.slice(5, 7) !== '01' ? input.first_purchase.slice(0, 7) : null
   const fullYearBefore = input.first_purchase <= `${input.year - 1}-01-31`
+  const biggest = [...purchases.values()].reduce<Purchase | null>((top, p) => (p.amount > (top?.amount ?? 0) ? p : top), null)
   return {
     year: input.year,
     total,
@@ -136,6 +151,8 @@ export function buildReview(input: ReviewInput): YearReview {
     other_categories: total - listed.reduce((sum, c) => sum + c.amount, 0),
     people: rank([...people.values()]).filter((p) => p.amount > 0).slice(0, REVIEW_PEOPLE),
     merchants: merchants.rows().filter((m) => m.amount > 0).slice(0, REVIEW_MERCHANTS),
+    biggest: biggest && { merchant: biggest.merchant, category: biggest.largest.category.split('/')[0]!, amount: biggest.amount, date: biggest.date },
+    weekdays,
     watched: input.watched.filter((w) => w.total > 0).map(({ group, total }) => ({ group, total })),
   }
 }

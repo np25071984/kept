@@ -19,5 +19,7 @@ export const Review = z.object({
   other_categories: z.number().describe('The categories past the ones listed, together.'),
   people: z.array(z.object({ name: z.string(), amount: z.number() })).describe('The ten largest people & things, a shared bill counted by its share.'),
   merchants: z.array(z.object({ name: z.string(), amount: z.number(), purchases: z.number().int() })),
+  biggest: z.object({ merchant: z.string().nullable(), category: z.string(), amount: z.number(), date: z.string() }).nullable().describe('The single largest purchase.'),
+  weekdays: z.array(z.number()).length(7).describe('Spending by day of the week, Monday first.'),
   watched: z.array(z.object({ group: z.string(), total: z.number() })).describe('Each watched group\'s total in the purchases where it was answered.'),
 })

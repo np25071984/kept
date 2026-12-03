@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { startedMonth } from '../../src/domain/yearReview.js'
-import { barWidth, eased, gestureStep, percentOf, perWeek, step, storySlides } from '../../web/src/lib/review.js'
+import { barWidth, busiestWeekday, eased, gestureStep, howOften, percentOf, perWeek, slideTheme, step, storySlides } from '../../web/src/lib/review.js'
 
 describe('the year in review page', () => {
   it('eases a count up to land on its value', () => {
@@ -29,11 +29,11 @@ describe('the year in review page', () => {
   })
 
   it('leaves out the slides with nothing to show', () => {
-    const empty = { categories: [], people: [], merchants: [], watched: [], previous: null }
-    expect(storySlides(empty)).toEqual(['intro', 'total', 'months', 'outro'])
+    const empty = { categories: [], people: [], merchants: [], watched: [], previous: null, biggest: null }
+    expect(storySlides(empty)).toEqual(['intro', 'total', 'months', 'weekday', 'outro'])
     const category = { name: 'A', amount: 1, purchases: 1, average: 1 }
     expect(storySlides({ ...empty, categories: [category, category], merchants: [{ name: 'M', amount: 1, purchases: 1 }], previous: 5 }))
-      .toEqual(['intro', 'total', 'months', 'top_category', 'categories', 'merchant', 'change', 'outro'])
+      .toEqual(['intro', 'total', 'months', 'weekday', 'top_category', 'categories', 'merchant', 'change', 'outro'])
   })
 
   it('moves one slide a gesture, never past the ends', () => {
@@ -53,5 +53,23 @@ describe('the year in review page', () => {
   it('gives a share in whole percent', () => {
     expect(percentOf(10845.7, 25755.49)).toBe(42)
     expect(percentOf(5, 0)).toBe(0)
+  })
+
+  it('alternates the backgrounds between the accent slides', () => {
+    const slides = ['intro', 'total', 'months', 'weekday', 'top_category', 'biggest', 'people', 'outro'] as const
+    expect(slides.map((_, i) => slideTheme([...slides], i))).toEqual(['accent', 'accent', 'plain', 'soft', 'plain', 'accent', 'plain', 'accent'])
+  })
+
+  it('says how often in weeks or months, and nothing when rarer', () => {
+    expect(howOften(58, '2025-03')).toEqual({ n: 1, per: 'week' })
+    expect(howOften(156, null)).toEqual({ n: 3, per: 'week' })
+    expect(howOften(20, null)).toEqual({ n: 2, per: 'month' })
+    expect(howOften(10, null)).toEqual({ n: 1, per: 'month' })
+    expect(howOften(5, null)).toBeNull()
+  })
+
+  it('finds the day of the week with the most spending', () => {
+    expect(busiestWeekday([10, 0, 0, 0, 0, 30, 60])).toEqual({ day: 6, share: 60 })
+    expect(busiestWeekday([0, 0, 0, 0, 0, 0, 0])).toBeNull()
   })
 })

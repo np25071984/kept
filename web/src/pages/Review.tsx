@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { Link, useNavigate, useParams } from 'react-router'
 import { startedMonth } from '../../../src/domain/yearReview.js'
 import { api, ApiError, type Review } from '../api.js'
-import { barWidth, eased, gestureStep, percentOf, perWeek, step, storySlides, type Slide } from '../lib/review.js'
+import { barWidth, busiestWeekday, eased, gestureStep, howOften, percentOf, perWeek, slideTheme, step, storySlides, type Slide } from '../lib/review.js'
 import { formatMoney } from '../lib/money.js'
 import { useLoad } from '../session.js'
 import { locale, plural, t } from '../i18n.js'
@@ -20,8 +20,9 @@ const SETTLE_MS = 900
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const monthName = (ym: string, style: 'short' | 'long') => new Intl.DateTimeFormat(locale(), { month: style, timeZone: 'UTC' }).format(new Date(`${ym}-01T00:00:00Z`))
 const purchases = (n: number) => plural(n, ['{n} purchase', '{n} purchases'], ['{n} покупка', '{n} покупки', '{n} покупок'])
-// The slides that fill the screen with the accent colour.
-const ACCENT: Slide[] = ['intro', 'total', 'outro']
+// January 1, 2024 was a Monday, so day 0 is Monday as in the review's weekdays.
+const weekdayName = (day: number, style: 'short' | 'long') => new Intl.DateTimeFormat(locale(), { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + day)))
+const dayName = (date: string) => new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
 export function ReviewPage() {
   const { year: param } = useParams()
@@ -99,9 +100,8 @@ function Story({ review }: { review: Review }) {
     go(delta)
   }
 
-  const slide = slides[index]!
   return (
-    <div className={`story${ACCENT.includes(slide) ? ' accent' : ''}`} ref={stage} onPointerDown={pointerDown} onPointerUp={pointerUp}
+    <div className={`story ${slideTheme(slides, index)}`} ref={stage} onPointerDown={pointerDown} onPointerUp={pointerUp}
       role="region" aria-roledescription={t('story')} aria-label={t('Your {year}', { year: review.year })}>
       <button type="button" className="story-close" onClick={close} aria-label={t('Close')} title={t('Close')}><X size={22} aria-hidden="true" /></button>
       <div className="story-dots" aria-hidden="true">{slides.map((s, i) => <span key={s} className={i === index ? 'on' : i < index ? 'seen' : undefined} />)}</div>
@@ -154,6 +154,31 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
         {review.busiest && <In order={9} className="lead">{t('{month} was your biggest month: {amount}.', { month: monthName(review.busiest.month, 'long'), amount: money(review.busiest.amount) })}</In>}
       </>
     }
+    case 'weekday': {
+      const busiest = busiestWeekday(review.weekdays)
+      const largest = Math.max(0, ...review.weekdays)
+      return <>
+        <In className="kicker">{t('Day by day')}</In>
+        <div className="story-months story-days" role="img" aria-label={t('Spending by day of the week')}>
+          {review.weekdays.map((amount, day) => (
+            <div key={day} className={`story-month${day === busiest?.day ? ' top' : ''}`}>
+              <span className="col"><span className="fill" style={{ '--h': `${barWidth(amount, largest)}%`, '--i': day } as CSSProperties} /></span>
+              <span className="label">{weekdayName(day, 'short')}</span>
+            </div>
+          ))}
+        </div>
+        {busiest && <In order={7} className="lead">{t('{day} is your big spending day: {pct}% of the year.', { day: weekdayName(busiest.day, 'long'), pct: busiest.share })}</In>}
+      </>
+    }
+    case 'biggest': {
+      const big = review.biggest!
+      return <>
+        <In className="kicker">{t('Your biggest purchase')}</In>
+        <In order={1} className="huge num">{money(big.amount)}</In>
+        <In order={2} className="lead">{big.merchant ? t('{merchant}, on {date}', { merchant: big.merchant, date: dayName(big.date) }) : t('On {date}', { date: dayName(big.date) })}</In>
+        <In order={3} className="note">{big.category}</In>
+      </>
+    }
     case 'top_category':
       return <>
         <In className="kicker">{t('Most of it went to')}</In>
@@ -162,18 +187,21 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
         <In order={3} className="lead">{t('{pct}% of everything you spent', { pct: percentOf(top!.amount, review.total) })}</In>
         <In order={4} className="note">{purchases(top!.purchases)} · {t('{amount} each on average', { amount: money(top!.average) })}</In>
       </>
-    case 'categories':
+    case 'categories': {
+      const shown = rest.slice(0, 5)
       return <>
         <In className="kicker">{t('Then came')}</In>
-        <ol className="story-list">
-          {rest.slice(0, 5).map((c, i) => (
-            <li key={c.name} className="in" style={{ '--d': i + 1 } as CSSProperties}>
+        <div className="story-bars">
+          {shown.map((c, i) => (
+            <div key={c.name} className="story-bar">
               <span className="name">{c.name}</span><span className="num">{money(c.amount)}</span>
+              <span className="track"><span className="fill" style={{ '--w': `${barWidth(c.amount, shown[0]!.amount)}%`, '--i': i } as CSSProperties} /></span>
               <span className="note">{purchases(c.purchases)} · {t('{amount} each on average', { amount: money(c.average) })}</span>
-            </li>
+            </div>
           ))}
-        </ol>
+        </div>
       </>
+    }
     case 'people': {
       const largest = review.people[0]!.amount
       return <>
@@ -191,11 +219,18 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
     }
     case 'merchant': {
       const [first, ...others] = review.merchants
+      const often = howOften(first!.purchases, review.started)
+      const rate = often && (often.n === 1
+        ? t(often.per === 'week' ? 'about once a week' : 'about once a month')
+        : often.per === 'week'
+          ? plural(often.n, ['about {n} time a week', 'about {n} times a week'], ['примерно {n} раз в неделю', 'примерно {n} раза в неделю', 'примерно {n} раз в неделю'])
+          : plural(often.n, ['about {n} time a month', 'about {n} times a month'], ['примерно {n} раз в месяц', 'примерно {n} раза в месяц', 'примерно {n} раз в месяц']))
       return <>
         <In className="kicker">{t('Your favourite place')}</In>
         <In order={1} className="headline">{first!.name}</In>
-        <In order={2} className="lead">{t('{visits}, {amount} in all', { visits: purchases(first!.purchases), amount: money(first!.amount) })}</In>
-        {others.length > 0 && <In order={4} className="note">{t('Then {names}.', { names: others.map((m) => m.name).join(', ') })}</In>}
+        <In order={2} className="lead">{rate ? t('{visits}: {rate}.', { visits: purchases(first!.purchases), rate }) : `${purchases(first!.purchases)}.`}</In>
+        <In order={3} className="note">{t('{amount} in all', { amount: money(first!.amount) })}</In>
+        {others.length > 0 && <In order={5} className="note">{t('Then {names}.', { names: others.map((m) => m.name).join(', ') })}</In>}
       </>
     }
     case 'watched':

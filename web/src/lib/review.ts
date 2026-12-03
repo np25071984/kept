@@ -3,20 +3,33 @@ import type { Review } from './types.js'
 // The year in review (VISION.md §4.C, "Year in review"): a story told one slide at a time. What the slides are, how a
 // gesture moves between them, and the numbers they add to what the server sends.
 
-export type Slide = 'intro' | 'total' | 'months' | 'top_category' | 'categories' | 'people' | 'merchant' | 'watched' | 'change' | 'outro'
+export type Slide = 'intro' | 'total' | 'months' | 'weekday' | 'top_category' | 'categories' | 'biggest' | 'people' | 'merchant' | 'watched' | 'change' | 'outro'
 
 // The slides a review has: one with nothing to show is left out.
-export function storySlides(review: Pick<Review, 'categories' | 'people' | 'merchants' | 'watched' | 'previous'>): Slide[] {
+export function storySlides(review: Pick<Review, 'categories' | 'people' | 'merchants' | 'watched' | 'previous' | 'biggest'>): Slide[] {
   return [
-    'intro', 'total', 'months',
+    'intro', 'total', 'months', 'weekday',
     ...(review.categories.length ? ['top_category' as const] : []),
     ...(review.categories.length > 1 ? ['categories' as const] : []),
+    ...(review.biggest ? ['biggest' as const] : []),
     ...(review.people.length ? ['people' as const] : []),
     ...(review.merchants.length ? ['merchant' as const] : []),
     ...(review.watched.length ? ['watched' as const] : []),
     ...(review.previous != null ? ['change' as const] : []),
     'outro',
   ]
+}
+
+export type Theme = 'accent' | 'soft' | 'plain'
+// The slides that fill the screen with the accent colour: the opening, the total, the biggest purchase and the close.
+const ACCENT: Slide[] = ['intro', 'total', 'biggest', 'outro']
+
+// A slide's background: accent for the big moments, and the rest alternating light green and plain, so no two slides
+// in a row look the same.
+export function slideTheme(slides: Slide[], index: number): Theme {
+  if (ACCENT.includes(slides[index]!)) return 'accent'
+  const sinceAccent = index - 1 - slides.slice(0, index).findLastIndex((s) => ACCENT.includes(s))
+  return sinceAccent % 2 === 0 ? 'plain' : 'soft'
 }
 
 // The slide `delta` away, kept within the story.
@@ -50,6 +63,24 @@ export function perWeek(purchases: number, year: number, started: string | null)
   const to = Date.parse(`${year + 1}-01-01T00:00:00Z`)
   const weeks = (to - from) / (7 * 86_400_000)
   return Math.round(purchases / weeks)
+}
+
+// How often the member bought from a merchant, in words people use: about once or N times a week, or a month; null
+// when it was rarer than about once a month.
+export function howOften(purchases: number, started: string | null): { n: number; per: 'week' | 'month' } | null {
+  const months = 12 - (started ? Number(started.slice(5, 7)) - 1 : 0)
+  const weekly = purchases / ((months * 365.25) / 12 / 7)
+  if (weekly >= 0.75) return { n: Math.max(1, Math.round(weekly)), per: 'week' }
+  const monthly = purchases / months
+  return monthly >= 0.75 ? { n: Math.max(1, Math.round(monthly)), per: 'month' } : null
+}
+
+// The day of the week with the most spending, 0 for Monday, and its share of the week's total.
+export function busiestWeekday(weekdays: number[]): { day: number; share: number } | null {
+  const total = weekdays.reduce((sum, amount) => sum + amount, 0)
+  if (total <= 0) return null
+  const day = weekdays.indexOf(Math.max(...weekdays))
+  return { day, share: percentOf(weekdays[day]!, total) }
 }
 
 // A bar's size as a share of the largest, in percent; at least a sliver, so a small amount still shows.

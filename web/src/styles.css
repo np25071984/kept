@@ -263,6 +263,7 @@ a.hbar:hover > span:first-child, a.hbar:focus-visible > span:first-child { text-
 .review-link { font-weight: 600; color: var(--accent) !important; }
 .story { position: fixed; inset: 0; z-index: 50; background: var(--bg); color: var(--fg); overflow: hidden; touch-action: none; overscroll-behavior: none; user-select: none; transition: background-color 0.6s ease, color 0.6s ease; }
 .story.accent { background: var(--accent); color: var(--accent-fg); }
+.story.soft { background: var(--accent-soft); }
 .story-close { position: absolute; top: 14px; right: 14px; z-index: 2; border: 0; background: none; color: inherit; padding: 8px; border-radius: 50%; }
 .story-dots { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
 .story-dots span { width: 18px; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.25; transition: opacity 0.3s, width 0.3s; }
@@ -298,9 +299,12 @@ a.hbar:hover > span:first-child, a.hbar:focus-visible > span:first-child { text-
 @keyframes grow-up { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes light { to { opacity: 1; } }
 .story-month .label { font-size: 11px; opacity: 0.7; }
+.story-days { grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.story-days .label { font-size: 13px; }
 .story-bars { display: grid; gap: 16px; margin-top: 8px; }
 .story-bar { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 20px; font-weight: 600; }
 .story-bar .track { grid-column: 1 / -1; height: 12px; }
+.story-bar .note { grid-column: 1 / -1; font-weight: 400; }
 .story-bar .fill { display: block; height: 100%; width: var(--w); background: var(--accent); border-radius: 0 6px 6px 0; transform: scaleX(0); transform-origin: left; }
 .slide.active .story-bar .fill { animation: grow-right 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 0.12s + 0.35s); }
 @keyframes grow-right { from { transform: scaleX(0); } to { transform: none; } }

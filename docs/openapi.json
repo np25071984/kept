@@ -8036,6 +8036,42 @@
                         "additionalProperties": false
                       }
                     },
+                    "biggest": {
+                      "nullable": true,
+                      "description": "The single largest purchase.",
+                      "type": "object",
+                      "properties": {
+                        "merchant": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "date": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "merchant",
+                        "category",
+                        "amount",
+                        "date"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "weekdays": {
+                      "minItems": 7,
+                      "maxItems": 7,
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "Spending by day of the week, Monday first."
+                    },
                     "watched": {
                       "type": "array",
                       "items": {
@@ -8070,6 +8106,8 @@
                     "other_categories",
                     "people",
                     "merchants",
+                    "biggest",
+                    "weekdays",
                     "watched"
                   ],
                   "additionalProperties": false
