@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { buildReview, reviewYears, yearEmail, type ReviewInput, type ReviewLine } from '../../src/domain/yearReview.js'
+import { yearReviewEmail } from '../../src/mail/templates.js'
+
+let id = 0
+const line = (date: string, amount: number, category: string, over: Partial<ReviewLine> = {}): ReviewLine =>
+  ({ transaction_id: `t${++id}`, date, amount, category, spent_for: [], merchant: null, ...over })
+
+const input = (lines: ReviewLine[], over: Partial<ReviewInput> = {}): ReviewInput =>
+  ({ year: 2026, lines, previous: 0, first_purchase: lines[0]?.date ?? '2026-01-01', watched: [], ...over })
+
+describe('reviewYears', () => {
+  it('lists ended years with purchases in at least three months, newest first', () => {
+    const months = ['2024-01', '2024-02', '2024-03', '2025-05', '2025-06', '2026-01', '2026-02', '2026-03', '2026-04']
+    expect(reviewYears(months, '2026-12-03')).toEqual([2024])
+    expect(reviewYears([...months, '2025-07'], '2027-01-02')).toEqual([2026, 2025, 2024])
+  })
+})
+
+describe('buildReview', () => {
+  it('adds up the year by month, top-level category, people & things and merchant', () => {
+    const lines = [
+      line('2026-01-10', 5000, 'Groceries/Alcohol', { merchant: 'Costco' }),
+      line('2026-01-20', 3000, 'Groceries', { merchant: 'costco' }),
+      line('2026-03-05', 10000, 'Car/Fuel', { merchant: 'Shell', spent_for: [{ cost_center: 'Kia' }] }),
+      line('2026-03-06', 999, 'Home', { spent_for: [{ cost_center: 'Kia', share: 0.5 }, { cost_center: 'Sam' }] }),
+    ]
+    const review = buildReview(input(lines))
+    expect(review).toMatchObject({ year: 2026, total: 18999, purchases: 4, started: null, previous: null, busiest: { month: '2026-03', amount: 10999 }, other_categories: 0 })
+    expect(review.months).toHaveLength(12)
+    expect(review.months[1]).toEqual({ month: '2026-02', amount: 0 })
+    expect(review.categories).toEqual([
+      { name: 'Car', amount: 10000, purchases: 1, average: 10000 },
+      { name: 'Groceries', amount: 8000, purchases: 2, average: 4000 },
+      { name: 'Home', amount: 999, purchases: 1, average: 999 },
+    ])
+    expect(review.people).toEqual([{ name: 'Kia', amount: 10500 }, { name: 'Sam', amount: 499 }])
+    expect(review.merchants).toEqual([{ name: 'Shell', amount: 10000, purchases: 1 }, { name: 'Costco', amount: 8000, purchases: 2 }])
+  })
+
+  it('counts a purchase once in a category however many of its lines fall there', () => {
+    const lines = [line('2026-02-01', 100, 'Groceries'), line('2026-02-01', 300, 'Groceries/Snacks')]
+    lines[1]!.transaction_id = lines[0]!.transaction_id
+    expect(buildReview(input(lines)).categories).toEqual([{ name: 'Groceries', amount: 400, purchases: 1, average: 400 }])
+  })
+
+  it('lists ten categories and adds up the rest', () => {
+    const lines = Array.from({ length: 12 }, (_, i) => line('2026-05-01', (i + 1) * 100, `C${String(i).padStart(2, '0')}`))
+    const review = buildReview(input(lines))
+    expect(review.categories).toHaveLength(10)
+    expect(review.categories[0]!.name).toBe('C11')
+    expect(review.other_categories).toBe(300)
+  })
+
+  it('says when the member started, and compares only with a year logged in full', () => {
+    const lines = [line('2026-03-04', 100, 'A'), line('2026-04-04', 100, 'A'), line('2026-05-04', 100, 'A')]
+    expect(buildReview(input(lines, { first_purchase: '2026-03-04' })).started).toBe('2026-03')
+    expect(buildReview(input(lines, { first_purchase: '2025-10-01', previous: 5000 }))).toMatchObject({ started: null, previous: null })
+    expect(buildReview(input(lines, { first_purchase: '2025-01-31', previous: 5000 })).previous).toBe(5000)
+    expect(buildReview(input(lines, { first_purchase: '2024-06-01', previous: 0 })).previous).toBeNull()
+  })
+
+  it('leaves out watched groups with nothing to show', () => {
+    const watched = [{ group: 'Snacks', total: 0, checked_share: null, estimate: null }, { group: 'Beer', total: 0, checked_share: 1, estimate: 0 }, { group: 'Wine', total: 500, checked_share: 0.5, estimate: 1000 }]
+    expect(buildReview(input([line('2026-01-01', 1, 'A')], { watched })).watched.map((w) => w.group)).toEqual(['Beer', 'Wine'])
+  })
+})
+
+describe('yearReviewEmail', () => {
+  const links = { app: 'https://kept.test/app', unsubscribe: 'https://kept.test/unsubscribe/abc/year' }
+  const lines = [line('2026-03-01', 120000, 'Groceries'), line('2026-04-01', 30000, 'Car'), line('2026-05-01', 5000, 'Home'), line('2026-06-01', 100, 'Pets')]
+
+  it('gives the total, the change and three categories, and links to the page', () => {
+    const email = yearReviewEmail(yearEmail(buildReview(input(lines, { first_purchase: '2024-01-01', previous: 100000 }))), 'USD', links)
+    expect(email.subject).toBe('Your 2026 in Kept: $1,551.00')
+    expect(email.text).toContain('You spent $1,551.00 on 4 purchases.')
+    expect(email.text).toContain('$551.00 more than in 2025.')
+    expect(email.text).toContain('Home: $50.00')
+    expect(email.text).not.toContain('Pets')
+    expect(email.text).toContain('See your year: https://kept.test/app/review/2026')
+    expect(email.html).toContain('href="https://kept.test/unsubscribe/abc/year"')
+  })
+
+  it('says since when, in Russian too', () => {
+    const review = yearEmail(buildReview(input(lines, { first_purchase: '2026-03-01' })))
+    expect(yearReviewEmail(review, 'USD', links).text).toContain('on 4 purchases since you started in March.')
+    const ru = yearReviewEmail(review, 'RUB', links, 'ru')
+    expect(ru.subject).toMatch(/^Ваш 2026 год в Kept: /)
+    expect(ru.text).toContain('на 4 покупки с марта, когда начали пользоваться Kept.')
+  })
+})

@@ -87,6 +87,18 @@ const RU: Record<string, string> = {
   "Kept won't send you summaries any more. You can turn them back on in Settings → Profile.": 'Kept больше не будет присылать вам сводки. Их можно снова включить в разделе «Настройки → Профиль».',
   "Kept won't send you the weekly summary any more. You can turn it back on in Settings → Profile.": 'Kept больше не будет присылать вам еженедельную сводку. Её можно снова включить в разделе «Настройки → Профиль».',
   "Kept won't send you the monthly summary any more. You can turn it back on in Settings → Profile.": 'Kept больше не будет присылать вам ежемесячную сводку. Её можно снова включить в разделе «Настройки → Профиль».',
+  'the year in review': 'итогов года',
+  'You can turn the year in review back on in Settings → Profile.': 'Итоги года можно снова включить в разделе «Настройки → Профиль».',
+  "Kept won't send you the year in review any more. You can turn it back on in Settings → Profile.": 'Kept больше не будет присылать вам итоги года. Их можно снова включить в разделе «Настройки → Профиль».',
+  // The year in review
+  'Your {year} in Kept: {amount}': 'Ваш {year} год в Kept: {amount}',
+  'Your {year} in review': 'Ваш {year} год: итоги',
+  'The same as in {year}.': 'Столько же, сколько в {year} году.',
+  '{amount} more than in {year}.': 'На {amount} больше, чем в {year} году.',
+  '{amount} less than in {year}.': 'На {amount} меньше, чем в {year} году.',
+  'Where it went': 'Куда ушли деньги',
+  'See your year': 'Посмотреть свой год',
+  'Kept sends this once a year, in January. You can turn it off in Settings → Profile.': 'Kept присылает это письмо раз в год, в январе. Его можно отключить в разделе «Настройки → Профиль».',
   "This link doesn't work": 'Ссылка не работает',
   'Turn summaries off in Settings → Profile instead.': 'Отключите сводки в разделе «Настройки → Профиль».',
   // The landing page

@@ -10,6 +10,7 @@ import { PurchasePage } from './pages/Purchase.js'
 import { PurchasesPage } from './pages/Purchases.js'
 import { RecurringPage } from './pages/Recurring.js'
 import { ReportsPage } from './pages/Reports.js'
+import { ReviewPage } from './pages/Review.js'
 import { HouseholdPage, ProfilePage, SettingsLayout } from './pages/Settings.js'
 import { NotificationsPage } from './pages/Notifications.js'
 import { messageFor, SessionContext, SIGNED_OUT, useLoad, type Session } from './session.js'
@@ -32,6 +33,7 @@ export function App() {
           <Route path="reports/household" element={<ReportsPage scope="household" tab="category" />} />
           <Route path="reports/household/people" element={<ReportsPage scope="household" tab="people" />} />
           <Route path="reports/household/merchants" element={<ReportsPage scope="household" tab="merchants" />} />
+          <Route path="review/:year" element={<ReviewPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="preferences" element={<PreferencesPage />} />
           <Route path="settings" element={<SettingsLayout />}>

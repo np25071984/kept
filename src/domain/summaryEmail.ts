@@ -3,20 +3,22 @@ import { capState } from './caps.js'
 import type { Cents } from './money.js'
 import type { QuestionKind } from './questions.js'
 
-// The weekly and monthly summary emails (VISION.md §4.C, "Summary emails"): when one is due and what it says.
+// The weekly and monthly summary emails and the year in review (VISION.md §4.C, "Summary emails", "Year in review"):
+// when one is due and what a summary says. What the review says is in yearReview.ts.
 
-export type SummaryKind = 'week' | 'month'
+export type SummaryKind = 'week' | 'month' | 'year'
 
 export interface SummaryPeriod {
   kind: SummaryKind
   from: LocalDate
   to: LocalDate
-  // What identifies the period among the ones sent: the Monday a week starts on, or YYYY-MM.
+  // What identifies the period among the ones sent: the Monday a week starts on, YYYY-MM or YYYY.
   key: string
 }
 
 // 20:00 on the first evening after the period, in the household's time zone: Monday for a week, the 1st for a month.
-// The day after a period ends gives late entries a day to arrive. Due for 24 hours, so a server down at 20:00 still sends.
+// The day after a period ends gives late entries a day to arrive. The year waits a day more, for January 2, past New
+// Year's Day. Due for 24 hours, so a server down at 20:00 still sends.
 const SEND_HOUR = 20
 
 function localHour(timeZone: string, now: Date): number {
@@ -28,11 +30,12 @@ function weekday(date: LocalDate): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay()
 }
 
-// The day the email for the period ending before `today` is sent: today's Monday, or the 1st of today's month.
+// The day the email for the period ending before `today` is sent: today's Monday, the 1st of today's month, or
+// January 2 of today's year.
 function sendDay(kind: SummaryKind, today: LocalDate): LocalDate {
   if (kind === 'week') return addDays(today, -((weekday(today) + 6) % 7))
   const { year, month } = parts(today)
-  return fromParts(year, month, 1)
+  return kind === 'year' ? fromParts(year, 1, 2) : fromParts(year, month, 1)
 }
 
 // The period whose email is due at `now`, or null outside the 24 hours after its send time.
@@ -41,11 +44,15 @@ export function dueSummary(kind: SummaryKind, timeZone: string, now: Date): Summ
   const hour = localHour(timeZone, now)
   const day = hour >= SEND_HOUR ? today : addDays(today, -1)
   if (day !== sendDay(kind, day)) return null
-  return periodBefore(kind, day)
+  return kind === 'year' ? yearPeriod(parts(day).year - 1) : periodBefore(kind, day)
+}
+
+export function yearPeriod(year: number): SummaryPeriod {
+  return { kind: 'year', from: fromParts(year, 1, 1), to: fromParts(year, 12, 31), key: String(year) }
 }
 
 // The week or month that ended the day before `day`.
-export function periodBefore(kind: SummaryKind, day: LocalDate): SummaryPeriod {
+export function periodBefore(kind: 'week' | 'month', day: LocalDate): SummaryPeriod {
   const to = addDays(day, -1)
   if (kind === 'week') {
     const from = addDays(to, -6)
@@ -87,12 +94,13 @@ export function reclaimable(row: { status: 'empty' | 'sending' | 'sent' | 'faile
   return row.status === 'failed' || (row.status === 'sending' && row.claimed_at.getTime() < now.getTime() - SUMMARY_STALE_MS)
 }
 
-export interface SummaryMember { timezone: string; weekly: boolean; monthly: boolean }
+export interface SummaryMember { timezone: string; weekly: boolean; monthly: boolean; yearly: boolean }
 
 // The summaries due for a member at `now`.
 export function memberSummaries(member: SummaryMember, now: Date): SummaryPeriod[] {
-  return (['week', 'month'] as const)
-    .filter((kind) => (kind === 'week' ? member.weekly : member.monthly))
+  const chosen = { week: member.weekly, month: member.monthly, year: member.yearly }
+  return (['week', 'month', 'year'] as const)
+    .filter((kind) => chosen[kind])
     .flatMap((kind) => dueSummary(kind, member.timezone, now) ?? [])
 }
 

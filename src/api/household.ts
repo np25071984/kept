@@ -16,6 +16,7 @@ export const MePatch = z.object({
   language: z.enum(['en', 'ru']).nullish(),
   weekly_summary: z.boolean().optional().describe('Email the caller a summary of their week every Monday evening.'),
   monthly_summary: z.boolean().optional().describe('Email the caller a summary of their month on the evening of the 1st.'),
+  yearly_review: z.boolean().optional().describe('Email the caller their year in review on the evening of January 2. On until turned off.'),
 })
 export const DeleteMe = z.object({ confirm_email: z.string().describe('The account\'s email, typed by the member to confirm.') })
 export const MemberPatch = z.object({ role: z.enum(['owner', 'member']) })
@@ -33,7 +34,7 @@ export const Setup = z.object({
     steps: z.object({ basics: Step, cost_centers: Step, categories: Step, watch: Step, invite: Step }),
     next_step: z.enum(['basics', 'cost_centers', 'categories', 'watch', 'invite']).nullable(),
   }),
-  you: z.object({ name: z.string(), email: z.string(), introduced: z.boolean(), role: MemberPatch.shape.role, language: MePatch.shape.language.unwrap(), weekly_summary: z.boolean(), monthly_summary: z.boolean() }),
+  you: z.object({ name: z.string(), email: z.string(), introduced: z.boolean(), role: MemberPatch.shape.role, language: MePatch.shape.language.unwrap(), weekly_summary: z.boolean(), monthly_summary: z.boolean(), yearly_review: z.boolean() }),
   start: z.enum(['first_member', 'new_member', 'resume', 'done']).describe('Where the agent\'s conversation begins.'),
   today: z.string().describe('The household\'s local date.'),
 })

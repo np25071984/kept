@@ -5988,6 +5988,9 @@
                         },
                         "monthly_summary": {
                           "type": "boolean"
+                        },
+                        "yearly_review": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -5997,7 +6000,8 @@
                         "role",
                         "language",
                         "weekly_summary",
-                        "monthly_summary"
+                        "monthly_summary",
+                        "yearly_review"
                       ],
                       "additionalProperties": false
                     },
@@ -6230,6 +6234,9 @@
                         },
                         "monthly_summary": {
                           "type": "boolean"
+                        },
+                        "yearly_review": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -6239,7 +6246,8 @@
                         "role",
                         "language",
                         "weekly_summary",
-                        "monthly_summary"
+                        "monthly_summary",
+                        "yearly_review"
                       ],
                       "additionalProperties": false
                     },
@@ -6323,6 +6331,10 @@
                   },
                   "monthly_summary": {
                     "description": "Email the caller a summary of their month on the evening of the 1st.",
+                    "type": "boolean"
+                  },
+                  "yearly_review": {
+                    "description": "Email the caller their year in review on the evening of January 2. On until turned off.",
                     "type": "boolean"
                   }
                 }
@@ -6461,6 +6473,9 @@
                         },
                         "monthly_summary": {
                           "type": "boolean"
+                        },
+                        "yearly_review": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -6470,7 +6485,8 @@
                         "role",
                         "language",
                         "weekly_summary",
-                        "monthly_summary"
+                        "monthly_summary",
+                        "yearly_review"
                       ],
                       "additionalProperties": false
                     },
@@ -7771,6 +7787,301 @@
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "An error, with a code to act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "An error, with a code to act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews": {
+      "get": {
+        "summary": "The years the caller has a year in review for.",
+        "tags": [
+          "summary"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "years": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "Ended years with purchases in at least three months, newest first."
+                    }
+                  },
+                  "required": [
+                    "years"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "An error, with a code to act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "An error, with a code to act on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews/{year}": {
+      "get": {
+        "summary": "The caller's year in review, from their own purchases, private ones included. 404 for a year not ended or with purchases in fewer than three months.",
+        "tags": [
+          "summary"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 9999
+            },
+            "in": "path",
+            "name": "year",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "year": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "purchases": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "started": {
+                      "nullable": true,
+                      "description": "YYYY-MM of the caller's first purchase, when it falls after January of this year.",
+                      "type": "string"
+                    },
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "month",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "busiest": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "month",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "previous": {
+                      "nullable": true,
+                      "description": "The year before's total, when the caller logged all of it.",
+                      "type": "number"
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "purchases": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "average": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "amount",
+                          "purchases",
+                          "average"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The ten largest top-level categories."
+                    },
+                    "other_categories": {
+                      "type": "number",
+                      "description": "The categories past the ones listed, together."
+                    },
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The ten largest people & things, a shared bill counted by its share."
+                    },
+                    "merchants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "purchases": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "amount",
+                          "purchases"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "watched": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "checked_share": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "estimate": {
+                            "nullable": true,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "group",
+                          "total",
+                          "checked_share",
+                          "estimate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "year",
+                    "currency",
+                    "total",
+                    "purchases",
+                    "started",
+                    "months",
+                    "busiest",
+                    "previous",
+                    "categories",
+                    "other_categories",
+                    "people",
+                    "merchants",
+                    "watched"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

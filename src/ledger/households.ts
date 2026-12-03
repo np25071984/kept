@@ -8,6 +8,7 @@ import { isLanguage, SEED_CATEGORIES_RU, type Language } from '../domain/languag
 import { INVITE_WINDOW_MS, inviteAllowed } from '../domain/throttle.js'
 import { SEED_CATEGORIES, SETUP_STEPS, STEP_STATES, initialSetup, nextStep, startPath, type SetupState } from '../domain/setup.js'
 import type { SpendingSummary } from '../domain/summaryEmail.js'
+import type { YearEmail } from '../domain/yearReview.js'
 import type { SummaryLinks } from '../mail/templates.js'
 import type { Caller } from './caller.js'
 import { ApiError, conflict, forbidden, invalid, notFound, tooMany } from './errors.js'
@@ -94,9 +95,9 @@ export async function callerFor(db: Db, userId: string): Promise<Caller | null> 
 // `start` says where the agent's conversation begins; `today` is the household's local date.
 export async function getSetup(tx: Tx, caller: Caller, now = new Date()) {
   const household = await tx.selectFrom('households').select(['name', 'currency', 'timezone', 'setup']).executeTakeFirstOrThrow()
-  const user = await tx.selectFrom('users').select(['name', 'email', 'introduced_at', 'role', 'language', 'weekly_summary', 'monthly_summary']).where('id', '=', caller.user_id).executeTakeFirstOrThrow()
+  const user = await tx.selectFrom('users').select(['name', 'email', 'introduced_at', 'role', 'language', 'weekly_summary', 'monthly_summary', 'yearly_review']).where('id', '=', caller.user_id).executeTakeFirstOrThrow()
   const setup = { ...initialSetup(), ...household.setup } as SetupState
-  const you = { name: user.name, email: user.email, introduced: user.introduced_at != null, role: user.role, language: isLanguage(user.language) ? user.language : null, weekly_summary: user.weekly_summary, monthly_summary: user.monthly_summary }
+  const you = { name: user.name, email: user.email, introduced: user.introduced_at != null, role: user.role, language: isLanguage(user.language) ? user.language : null, weekly_summary: user.weekly_summary, monthly_summary: user.monthly_summary, yearly_review: user.yearly_review }
   return {
     household: { name: household.name, currency: household.currency, currency_locked: await hasPurchases(tx), timezone: household.timezone, steps: setup, next_step: nextStep(setup) },
     you,
@@ -124,6 +125,7 @@ export async function updateMe(tx: Tx, caller: Caller, patch: z.infer<typeof api
   }
   if (patch.weekly_summary !== undefined) await tx.updateTable('users').set({ weekly_summary: patch.weekly_summary }).where('id', '=', caller.user_id).execute()
   if (patch.monthly_summary !== undefined) await tx.updateTable('users').set({ monthly_summary: patch.monthly_summary }).where('id', '=', caller.user_id).execute()
+  if (patch.yearly_review !== undefined) await tx.updateTable('users').set({ yearly_review: patch.yearly_review }).where('id', '=', caller.user_id).execute()
   if (patch.name !== undefined) {
     const name = patch.name.trim()
     if (!name) throw invalid('invalid_name', 'Enter your name.')
@@ -175,9 +177,13 @@ export interface Mailer {
   sendAccountDeleted(input: { to: string; by: 'self' | 'owner'; language?: Language }): Promise<void>
   // `key` names the member's summary for one period; the mailer delivers it once.
   sendSummary(input: SummarySend): Promise<void>
+  // The year in review's email, delivered once per key like a summary.
+  sendYearReview(input: YearReviewSend): Promise<void>
 }
 
-export interface SummarySend { to: string; key: string; summary: SpendingSummary; currency: string; links: SummaryLinks; language?: Language }
+interface PeriodSend { to: string; key: string; currency: string; links: SummaryLinks; language?: Language }
+export interface SummarySend extends PeriodSend { summary: SpendingSummary }
+export interface YearReviewSend extends PeriodSend { review: YearEmail }
 
 // Thrown by a mailer when the provider asks it to slow down: nothing was sent, and the send doesn't count as an attempt.
 export class MailRateLimited extends Error {}

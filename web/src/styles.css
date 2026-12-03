@@ -257,3 +257,31 @@ a.hbar:hover > span:first-child, a.hbar:focus-visible > span:first-child { text-
   .folder-tabs .long { display: none; }
   .folder-tabs .short { display: inline; }
 }
+
+/* The year in review (pages/Review.tsx): each .reveal fades in once scrolled to, then its bars grow one after another. */
+.review { max-width: 640px; }
+.review-hero { padding: 24px 0 32px; }
+.review-hero p { margin: 0 0 6px; }
+.review-total { font-size: clamp(36px, 9vw, 56px); font-weight: 700; line-height: 1.1; text-align: left; color: var(--accent); }
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.reveal.shown { opacity: 1; transform: none; }
+.review-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 160px; margin-top: 12px; }
+.review-month { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; }
+.review-month .col { position: relative; }
+.review-month .fill { position: absolute; left: 15%; right: 15%; bottom: 0; height: var(--h); background: var(--accent); opacity: 0.55; border-radius: 4px 4px 0 0; transform: scaleY(0); transform-origin: bottom; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 60ms + 0.2s); }
+.review-month.top .fill { opacity: 1; }
+.shown .review-month .fill { transform: none; }
+.review-bars { display: grid; gap: 12px; margin-top: 8px; }
+.review-bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 14px; }
+.review-bar .track { grid-column: 1 / -1; height: 10px; }
+.review-bar .fill { display: block; height: 100%; width: var(--w); background: var(--accent); border-radius: 0 4px 4px 0; transform: scaleX(0); transform-origin: left; transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 80ms + 0.2s); }
+.review-bar.muted .fill { opacity: 0.45; }
+.review-bar .note { grid-column: 1 / -1; }
+.shown .review-bar .fill { transform: none; }
+.review-watched { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.review-watched li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.review-watched li .small { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { transition: none; opacity: 1; transform: none; }
+  .review-month .fill, .review-bar .fill { transition: none; transform: none; }
+}

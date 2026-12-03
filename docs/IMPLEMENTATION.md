@@ -20,7 +20,7 @@ flowchart LR
         direction TB
         MCP["MCP server<br/>tools, playbook"]
         API["REST API<br/>auth, validation, matching"]
-        Sched["Scheduler<br/>repeats, updates, summary emails"]
+        Sched["Scheduler<br/>repeats, updates, summary emails,<br/>year in review"]
         DB[("PostgreSQL")]
         MCP --> API
         API --> DB
@@ -181,7 +181,8 @@ Every table also carries `household_id` for [row-level security](#4-security), l
 | `introduced_at` | Timestamp | No    | When the agent first introduced Kept to this member. Empty = run the introduction. |
 | `language`     | String | No       | `en` or `ru`: at sign-up or when joining by invite, the one the browser names, if any; then changed in Settings → Profile. Empty = the browser's. |
 | `weekly_summary`, `monthly_summary` | Boolean | Yes | The [summary emails](VISION.md#summary-emails) the member chose. Both false at first. |
-| `unsubscribe_token` | UUID | Yes  | Random, in every summary's unsubscribe link, which works signed out (§4). |
+| `yearly_review` | Boolean | Yes | Whether the [year in review](VISION.md#year-in-review) is emailed. True at first. |
+| `unsubscribe_token` | UUID | Yes  | Random, in the unsubscribe link of every summary and year in review, which works signed out (§4). |
 
 **API Keys** (any number per user)
 
@@ -347,13 +348,13 @@ Time zones: every timestamp is stored in UTC, and each transaction also keeps th
 | `created_via` | String   | No       | As on a transaction.                                             |
 | `created_at` | Timestamp | Yes      |                                                                  |
 
-**Summary Emails** (one per member, kind and period the scheduler handled)
+**Summary Emails** (one per member, kind and period the scheduler handled, the year in review included)
 
 | Field        | Type      | Required | Notes                                                            |
 | ------------ | --------- | -------- | ---------------------------------------------------------------- |
 | `user_id`    | UUID      | Yes      |                                                                  |
-| `kind`       | String    | Yes      | `week` or `month`.                                               |
-| `period`     | String    | Yes      | The Monday the week starts on (`2026-11-23`) or the month (`2026-11`). |
+| `kind`       | String    | Yes      | `week`, `month` or `year`.                                       |
+| `period`     | String    | Yes      | The Monday the week starts on (`2026-11-23`), the month (`2026-11`) or the year (`2026`). |
 | `status`     | String    | Yes      | `empty` (nothing to tell, no email), `sending`, `sent` or `failed`. |
 | `attempts`   | Integer   | Yes      | Sends so far; a failed summary is tried again up to 4 times in all. |
 | `claimed_at` | Timestamp | Yes      | The last claim; one `sending` for 10 minutes is claimed again.   |
@@ -365,6 +366,8 @@ Time zones: every timestamp is stored in UTC, and each transaction also keeps th
 Every endpoint, with its parameters and its request and response bodies, is in `docs/openapi.json`, generated from the schemas in `src/api` (§6).
 
 Errors have one shape, `{"error": {"code", "message", "details"?}}`: 400 for a malformed request, 401 without a valid key, 403 for an owner-only action, 404 for anything outside the caller's own data, 409 for a conflict, 410 for a used or expired invite, 429 past the invite limit (`invite_limited`), and 422 when the ledger's rules reject it. A category or cost center the household doesn't have is rejected (`unknown_category`, `unknown_cost_center`, with the known ones in `details`), so the agent asks before adding one. The spec gives every route this error body for 4xx and 5xx, and the server serves it at `/api/v1/openapi.json`.
+
+The year in review (`/api/v1/reviews/<year>`; [`VISION.md` §4.C](VISION.md#year-in-review)) is built from the caller's purchases on each request (`src/domain/yearReview.ts`), so it reflects edits made after its email went out.
 
 A member's export (`/api/v1/export` for JSON, `/api/v1/export/purchases.csv` for CSV; [`VISION.md` §4.C](VISION.md#c-web-ui)) is built and returned within one request. CSV cells that a spreadsheet would run as formulas get a `'` prefix, since merchants and notes come from receipts and emails, so a CSV value can differ from the JSON one.
 
@@ -450,7 +453,7 @@ Each household member gets their own API key or OAuth2 login. The ledger sets `s
 
 API keys look like `kept_…` and only their SHA-256 hash is stored. Members created by an invite get their first key when they accept it.
 
-A summary email's unsubscribe link, `/unsubscribe/<token>/<week|month>`, works signed out: the member's random `unsubscribe_token` names them, and it can only turn summaries off. Opening it asks before turning anything off, since mail scanners open links on their own; the `List-Unsubscribe-Post` header lets a mail app post to it directly (RFC 8058).
+The unsubscribe link of a summary email or the year in review, `/unsubscribe/<token>/<week|month|year>`, works signed out: the member's random `unsubscribe_token` names them, and it can only turn those emails off. Opening it asks before turning anything off, since mail scanners open links on their own; the `List-Unsubscribe-Post` header lets a mail app post to it directly (RFC 8058).
 
 Invites are emails from Kept carrying the household's and inviter's names, so a household may send at most 10 an hour and 30 a day (`src/domain/throttle.ts`). An email that already has an account is invited like any other and gets an email saying it can't join, so the answer never reveals who has an account.
 
@@ -578,6 +581,6 @@ An assistant keeps the tool list it fetched when it connected, for as long as it
 - **Privacy page:** server-rendered at `/privacy` from `src/http/privacy.ts` in the visitor's language, with no scripts, and linked from the landing and sign-in pages. A change to what Kept collects, its providers, log retention or backups changes that text in the same commit.
 - **Logs and backups:** `deploy/deploy.sh` installs `deploy/kept-logs`, a cron job that clears the containers' Docker logs on the 1st and 16th of each month. DigitalOcean backs up the server's disk.
 - **One look:** the web app, the landing page and the sign-in pages load `/app/site.css` (`web/public/site.css`): the palette in light and dark, base elements, the header bar and its menus, and the per-month chart. The server pages share one header (`src/http/siteHeader.ts`).
-- **Scheduler:** every 15 minutes (`SCHEDULER_INTERVAL_MS`) the server creates due repeats, each on its owner's local date, sends the [summary emails](VISION.md#summary-emails) that are due, and deletes expired sign-in state (§5.4). A summary is due for 24 hours from 20:00 local time on its send day (`src/domain/summaryEmail.ts`), so a server down at 20:00 still sends it. Each period is claimed as `sending` in one statement and committed before the email goes out, so two runs at once can't both claim it and no transaction waits on Resend, which gets 10 seconds. Each summary carries an idempotency key for its member and period, so Resend delivers it once even when a send that timed out is tried again. Six go out at a time, spaced to 8 a second, under Resend's 10 a second per team, and a run still going when the next is due finishes before another starts. A retry sends the email the first claim built, so the key always meets the same body. A failed send is marked `failed` and tried again on the next run while still due, 4 sends in all, so an address Resend keeps refusing isn't retried all day; a send Resend turns away for going too fast doesn't count. One still `sending` 10 minutes after its claim was cut off by a crash and is claimed again. On shutdown the scheduler claims nothing more and waits for the sends in flight.
+- **Scheduler:** every 15 minutes (`SCHEDULER_INTERVAL_MS`) the server creates due repeats, each on its owner's local date, sends the [summary emails](VISION.md#summary-emails) and [year in review](VISION.md#year-in-review) that are due, and deletes expired sign-in state (§5.4). The year in review goes through the same claims, retries and pacing as a summary, as kind `year`. A summary is due for 24 hours from 20:00 local time on its send day (`src/domain/summaryEmail.ts`), so a server down at 20:00 still sends it. Each period is claimed as `sending` in one statement and committed before the email goes out, so two runs at once can't both claim it and no transaction waits on Resend, which gets 10 seconds. Each summary carries an idempotency key for its member and period, so Resend delivers it once even when a send that timed out is tried again. Six go out at a time, spaced to 8 a second, under Resend's 10 a second per team, and a run still going when the next is due finishes before another starts. A retry sends the email the first claim built, so the key always meets the same body. A failed send is marked `failed` and tried again on the next run while still due, 4 sends in all, so an address Resend keeps refusing isn't retried all day; a send Resend turns away for going too fast doesn't count. One still `sending` 10 minutes after its claim was cut off by a crash and is claimed again. On shutdown the scheduler claims nothing more and waits for the sends in flight.
 - **Health and version:** `GET /health` answers `{"ok": true, "version": "<commit>"}` without a key. The version is the deployed commit, passed into the image build by `deploy/deploy.sh` (`src/version.ts`; `dev` elsewhere); it is also the MCP server's version and shows at the bottom of Settings. A deploy waits until `/health` reports the new commit.
 - **Indexes** follow the lookups by member and by cost center, checked with `EXPLAIN ANALYZE` against a household with five years of purchases. Row-level security hides how many rows a household has from the planner, so an index that looks harmless can pick a worse plan: `line_items(category_id)` made yearly reports several times slower and is left out.

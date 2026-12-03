@@ -1,8 +1,10 @@
 import { attachmentName } from '../../src/domain/export.js'
 import { accessToken } from './auth.js'
-import type { ApiKey, Cap, Connection, CostCenter, Invite, Member, Note, Question, Recurring, Setup, Transaction, Watch } from './lib/types.js'
+import type { ApiKey, Cap, Connection, CostCenter, Invite, Member, Note, Question, Recurring, Review, Setup, Transaction, Watch } from './lib/types.js'
 
 // The REST API (IMPLEMENTATION.md §3), with the signed-in member's token.
+
+export type { Review }
 
 export class ApiError extends Error {
   constructor(
@@ -75,7 +77,7 @@ const query = (params: Record<string, string | undefined>) => {
 export const api = {
   setup: () => call<Setup>('GET', '/api/v1/setup'),
   updateSetup: (patch: { name?: string; currency?: string; timezone?: string }) => call<Setup>('PATCH', '/api/v1/setup', patch),
-  updateMe: (patch: { name?: string; language?: 'en' | 'ru' | null; weekly_summary?: boolean; monthly_summary?: boolean }) => call<Setup>('PATCH', '/api/v1/me', patch),
+  updateMe: (patch: { name?: string; language?: 'en' | 'ru' | null; weekly_summary?: boolean; monthly_summary?: boolean; yearly_review?: boolean }) => call<Setup>('PATCH', '/api/v1/me', patch),
   deleteAccount: (confirmEmail: string) => call<void>('DELETE', '/api/v1/me', { confirm_email: confirmEmail }),
   downloadExport: () => download('/api/v1/export', 'kept-export.json'),
   downloadPurchasesCsv: () => download('/api/v1/export/purchases.csv', 'kept-purchases.csv'),
@@ -84,6 +86,8 @@ export const api = {
   updateRecurring: (id: string, patch: { amount?: number; merchant?: string; frequency?: string; interval?: number; anchor?: string; ends_on?: string | null; paused?: boolean }) => call<Recurring>('PATCH', `/api/v1/repeats/${id}`, patch),
   deleteRecurring: (id: string) => call<void>('DELETE', `/api/v1/repeats/${id}`),
   summary: (q: Record<string, string>) => call<{ totals: { key: string; amount: number; period: string | null }[]; watched: { group: string; total: number; checked_share: number | null; estimate: number | null }[] }>('GET', `/api/v1/expenses/summary?${new URLSearchParams(q)}`),
+  reviews: () => call<{ years: number[] }>('GET', '/api/v1/reviews').then((r) => r.years),
+  review: (year: number) => call<Review>('GET', `/api/v1/reviews/${year}`),
   questions: () => call<{ questions: Question[] }>('GET', '/api/v1/questions').then((r) => r.questions),
   answer: (id: string, answer: string) => call<void>('POST', `/api/v1/questions/${encodeURIComponent(id)}/answer`, { answer }),
   caps: () => call<{ caps: Cap[] }>('GET', '/api/v1/caps').then((r) => r.caps),

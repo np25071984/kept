@@ -1,6 +1,7 @@
 import type { Language } from '../domain/language.js'
 import { formatAmount } from '../domain/money.js'
 import type { SpendingSummary } from '../domain/summaryEmail.js'
+import { startedMonth, type YearEmail } from '../domain/yearReview.js'
 import { tr } from '../i18n.js'
 
 // The emails Kept sends: subject, plain text and HTML. Pure, so their wording is unit-tested (IMPLEMENTATION.md §5.4).
@@ -160,6 +161,56 @@ ${recurring.length ? heading(tr(lang, 'Recurring bills logged')) + list(recurrin
 ${caps.length ? heading(tr(lang, 'Caps')) + list(caps) : ''}
 ${questions ? `<p style="margin-top:20px">${escape(questions)} ${link(notifications, tr(lang, 'Answer them'))}</p>` : ''}
 <p style="margin-top:20px">${link(reports, tr(lang, 'See your reports'))}</p>
+<p style="color:#6b6b66;font-size:13px;margin-top:28px">${escape(reason)} ${link(links.unsubscribe, unsubscribe)}</p>`)
+  return { subject, text, html }
+}
+
+function purchasesLine(amount: string, n: number, since: string | null, lang: Language): string {
+  if (lang === 'ru') {
+    const form = new Intl.PluralRules('ru').select(n)
+    const word = form === 'one' ? 'покупку' : form === 'few' ? 'покупки' : 'покупок'
+    return `Вы потратили ${amount} на ${n} ${word}${since ? ` с ${since}, когда начали пользоваться Kept` : ''}.`
+  }
+  const purchases = n === 1 ? '1 purchase' : `${n} purchases`
+  return `You spent ${amount} on ${purchases}${since ? ` since you started in ${since}` : ''}.`
+}
+
+// The year in review (VISION.md §4.C, "Year in review"): the headline numbers and a link to the page with the rest.
+export function yearReviewEmail(review: YearEmail, currency: string, links: SummaryLinks, lang: Language = 'en'): Email {
+  const money = (cents: number) => formatAmount(cents, currency, lang)
+  const year = String(review.year)
+  const since = review.started && startedMonth(review.started, locale(lang))
+  const subject = tr(lang, 'Your {year} in Kept: {amount}', { year, amount: money(review.total) })
+  const spent = purchasesLine(money(review.total), review.purchases, since, lang)
+  const diff = review.total - (review.previous ?? 0)
+  const before = String(review.year - 1)
+  const change = review.previous == null ? null
+    : diff === 0 ? tr(lang, 'The same as in {year}.', { year: before })
+    : tr(lang, diff > 0 ? '{amount} more than in {year}.' : '{amount} less than in {year}.', { amount: money(Math.abs(diff)), year: before })
+  const heading = tr(lang, 'Your {year} in review', { year })
+  const top = tr(lang, 'Where it went')
+  const page = `${links.app}/review/${year}`
+  const see = tr(lang, 'See your year')
+  const reason = tr(lang, 'Kept sends this once a year, in January. You can turn it off in Settings → Profile.')
+  const unsubscribe = tr(lang, 'Unsubscribe')
+  const categories = review.categories.map((c) => [c.name, money(c.amount)] as const)
+
+  const text = [
+    heading, '', spent, ...(change ? [change] : []),
+    ...(categories.length ? ['', top, ...categories.map(([k, v]) => `${k}: ${v}`)] : []),
+    '', `${see}: ${page}`,
+    '', reason, `${unsubscribe}: ${links.unsubscribe}`,
+  ].join('\n')
+
+  const link = (href: string, label: string) => `<a href="${escape(href)}" style="color:#2f6b4f">${escape(label)}</a>`
+  const table = categories.length
+    ? `<p style="font-weight:600;margin:20px 0 6px">${escape(top)}</p><table style="width:100%;border-collapse:collapse">${categories.map(([k, v]) => `<tr><td style="padding:4px 0;border-top:1px solid #e6e6e0">${escape(k)}</td><td style="padding:4px 0;border-top:1px solid #e6e6e0;text-align:right;white-space:nowrap">${escape(v)}</td></tr>`).join('')}</table>`
+    : ''
+  const html = layout(lang, `<p style="color:#6b6b66;margin:0">${escape(heading)}</p>
+<p style="font-size:22px;font-weight:700;margin:4px 0">${escape(spent)}</p>
+${change ? `<p style="color:#6b6b66;margin:0">${escape(change)}</p>` : ''}
+${table}
+<p style="margin-top:24px"><a href="${escape(page)}" style="display:inline-block;background:#2f6b4f;color:#fafaf7;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">${escape(see)}</a></p>
 <p style="color:#6b6b66;font-size:13px;margin-top:28px">${escape(reason)} ${link(links.unsubscribe, unsubscribe)}</p>`)
   return { subject, text, html }
 }

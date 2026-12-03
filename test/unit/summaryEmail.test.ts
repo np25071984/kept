@@ -37,12 +37,28 @@ describe('dueSummary', () => {
   })
 })
 
+describe('the year in review', () => {
+  it('is due from 20:00 on January 2 for 24 hours, for the year before', () => {
+    expect(dueSummary('year', NY, new Date('2027-01-02T01:30:00Z'))).toBeNull()
+    expect(dueSummary('year', NY, new Date('2027-01-03T00:59:00Z'))).toBeNull()
+    expect(dueSummary('year', NY, new Date('2027-01-03T01:00:00Z'))).toEqual({ kind: 'year', from: '2026-01-01', to: '2026-12-31', key: '2026' })
+    expect(dueSummary('year', NY, new Date('2027-01-04T00:59:00Z'))?.key).toBe('2026')
+    expect(dueSummary('year', NY, new Date('2027-01-04T01:00:00Z'))).toBeNull()
+  })
+
+  it('goes to a member who left it on, beside the summaries due', () => {
+    const evening = new Date('2027-01-03T01:30:00Z')
+    expect(memberSummaries({ timezone: NY, weekly: false, monthly: true, yearly: true }, evening).map((p) => p.key)).toEqual(['2026'])
+    expect(memberSummaries({ timezone: NY, weekly: false, monthly: false, yearly: false }, evening)).toEqual([])
+  })
+})
+
 describe('memberSummaries', () => {
   it('lists the due summaries the member turned on', () => {
     const tuesdayAfterMonth = new Date('2026-12-02T01:30:00Z')
-    expect(memberSummaries({ timezone: NY, weekly: true, monthly: true }, tuesdayAfterMonth).map((p) => p.key)).toEqual(['2026-11'])
-    expect(memberSummaries({ timezone: NY, weekly: false, monthly: false }, tuesdayAfterMonth)).toEqual([])
-    expect(memberSummaries({ timezone: NY, weekly: true, monthly: false }, new Date('2026-12-01T01:30:00Z')).map((p) => p.key)).toEqual(['2026-11-23'])
+    expect(memberSummaries({ timezone: NY, weekly: true, monthly: true, yearly: false }, tuesdayAfterMonth).map((p) => p.key)).toEqual(['2026-11'])
+    expect(memberSummaries({ timezone: NY, weekly: false, monthly: false, yearly: false }, tuesdayAfterMonth)).toEqual([])
+    expect(memberSummaries({ timezone: NY, weekly: true, monthly: false, yearly: false }, new Date('2026-12-01T01:30:00Z')).map((p) => p.key)).toEqual(['2026-11-23'])
   })
 })
 
