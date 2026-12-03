@@ -73,9 +73,9 @@ describe('buildReview', () => {
     lines[2]!.transaction_id = lines[1]!.transaction_id
     const review = buildReview(input(lines))
     expect(review.biggest).toEqual([
-      { merchant: 'Costco', category: 'Groceries', amount: 24000, date: '2026-06-14' },
-      { merchant: 'Delta', category: 'Travel', amount: 20000, date: '2026-06-13' },
-      { merchant: 'Bodega', category: 'Groceries', amount: 500, date: '2026-06-15' },
+      { id: lines[1]!.transaction_id, merchant: 'Costco', category: 'Groceries', amount: 24000, date: '2026-06-14' },
+      { id: lines[0]!.transaction_id, merchant: 'Delta', category: 'Travel', amount: 20000, date: '2026-06-13' },
+      { id: lines[3]!.transaction_id, merchant: 'Bodega', category: 'Groceries', amount: 500, date: '2026-06-15' },
     ])
     // June 13, 2026 is a Saturday.
     expect(review.weekdays).toEqual([500, 0, 0, 0, 0, 20000, 24000])
@@ -85,6 +85,13 @@ describe('buildReview', () => {
     const lines = [line('2026-02-01', 100, 'Groceries'), line('2026-02-01', 300, 'Groceries/Snacks')]
     lines[1]!.transaction_id = lines[0]!.transaction_id
     expect(buildReview(input(lines)).categories).toEqual([{ name: 'Groceries', amount: 400, purchases: 1, average: 400 }])
+  })
+
+  it('leaves a category refunds took below zero out of the ranking, not out of the total', () => {
+    const review = buildReview(input([line('2026-01-01', 50000, 'Groceries'), line('2026-02-01', 20000, 'Car'), line('2026-03-01', -5000, 'Electronics')]))
+    expect(review.categories.map((c) => c.name)).toEqual(['Groceries', 'Car'])
+    expect(review).toMatchObject({ total: 65000, other_categories: -5000 })
+    expect(yearEmail(review).categories.map((c) => c.name)).toEqual(['Groceries', 'Car'])
   })
 
   it('lists ten categories and adds up the rest', () => {

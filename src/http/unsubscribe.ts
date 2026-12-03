@@ -30,13 +30,13 @@ export function askPage(lang: Language, action: string, kind: Kind, otherOn: boo
   return layout(lang, title, `<h1>${escape(title)}</h1>
 <p>${escape(tr(lang, kind === 'year' ? 'You can turn the year in review back on in Settings → Profile.' : 'You can turn it back on in Settings → Profile.'))}</p>
 <form method="post" action="${escape(action)}"><button type="submit">${escape(tr(lang, 'Unsubscribe'))}</button></form>
-${otherOn ? `<form method="post" action="${escape(action)}"><input type="hidden" name="all" value="1"><button class="secondary" type="submit">${escape(tr(lang, 'Unsubscribe from all summaries'))}</button></form>` : ''}`)
+${otherOn ? `<form method="post" action="${escape(action)}"><input type="hidden" name="all" value="1"><button class="secondary" type="submit">${escape(tr(lang, 'Unsubscribe from all Kept emails'))}</button></form>` : ''}`)
 }
 
 export function donePage(lang: Language, what: Unsubscribe): string {
   const title = tr(lang, "You're unsubscribed")
   const text = {
-    all: "Kept won't send you summaries any more. You can turn them back on in Settings → Profile.",
+    all: "Kept won't send you summaries or the year in review any more. You can turn them back on in Settings → Profile.",
     week: "Kept won't send you the weekly summary any more. You can turn it back on in Settings → Profile.",
     month: "Kept won't send you the monthly summary any more. You can turn it back on in Settings → Profile.",
     year: "Kept won't send you the year in review any more. You can turn it back on in Settings → Profile.",

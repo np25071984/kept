@@ -9,7 +9,7 @@ import { listCaps } from './caps.js'
 import { MailRateLimited, type Mailer, type SummarySend, type YearReviewSend } from './households.js'
 import { listQuestions } from './questions.js'
 import { getSummary } from './summary.js'
-import { getYearReview, listReviews } from './yearReview.js'
+import { getYearReview } from './yearReview.js'
 
 // The weekly and monthly summary emails and the year in review (VISION.md §4.C, "Summary emails", "Year in review"),
 // sent by the scheduler.
@@ -111,12 +111,12 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
     language: isLanguage(user.language) ? user.language : 'en' as const,
   }
   if (period.kind === 'year') {
-    const year = Number(period.key)
-    if (!(await listReviews(tx, caller, now)).includes(year)) {
+    const review = await getYearReview(tx, caller, Number(period.key), now)
+    if (!review) {
       await row.set({ status: 'empty' }).execute()
       return null
     }
-    const send: YearReviewSend = { ...base, review: yearEmail(await getYearReview(tx, caller, year, now)) }
+    const send: YearReviewSend = { ...base, review: yearEmail(review) }
     await row.set({ payload: JSON.stringify(send) }).execute()
     return send
   }

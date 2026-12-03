@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { startedMonth } from '../../src/domain/yearReview.js'
-import { barWidth, busiestWeekday, eased, gestureStep, howOften, percentOf, perWeek, slideTheme, step, storySlides } from '../../web/src/lib/review.js'
+import { barWidth, busiestWeekday, eased, gestureStep, howOften, percentOf, slideTheme, step, storySlides } from '../../web/src/lib/review.js'
 
 describe('the year in review page', () => {
   it('eases a count up to land on its value', () => {
@@ -8,12 +8,6 @@ describe('the year in review page', () => {
     expect(eased(500, 1000)).toBeCloseTo(0.875)
     expect(eased(1000, 1000)).toBe(1)
     expect(eased(5, 0)).toBe(1)
-  })
-
-  it('counts purchases a week from when the member started', () => {
-    expect(perWeek(520, 2025, null)).toBe(10)
-    // March 1 to December 31, 2025: 306 days.
-    expect(perWeek(306, 2025, '2025-03')).toBe(7)
   })
 
   it('sizes bars against the largest, keeping a sliver for small ones', () => {

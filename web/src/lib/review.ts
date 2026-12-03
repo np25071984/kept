@@ -57,16 +57,8 @@ export function eased(elapsed: number, duration: number): number {
   return 1 - (1 - p) ** 3
 }
 
-// Purchases a week over the part of the year the member logged: from January 1, or from the month they started.
-export function perWeek(purchases: number, year: number, started: string | null): number {
-  const from = Date.parse(`${started ?? `${year}-01`}-01T00:00:00Z`)
-  const to = Date.parse(`${year + 1}-01-01T00:00:00Z`)
-  const weeks = (to - from) / (7 * 86_400_000)
-  return Math.round(purchases / weeks)
-}
-
-// How often the member bought from a merchant, in words people use: about once or N times a week, or a month; null
-// when it was rarer than about once a month.
+// How often the member bought, over the part of the year they logged, in words people use: about once or N times a
+// week, or a month; null when it was rarer than about once a month.
 export function howOften(purchases: number, started: string | null): { n: number; per: 'week' | 'month' } | null {
   const months = 12 - (started ? Number(started.slice(5, 7)) - 1 : 0)
   const weekly = purchases / ((months * 365.25) / 12 / 7)

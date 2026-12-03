@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { Link, useNavigate, useParams } from 'react-router'
 import { startedMonth } from '../../../src/domain/yearReview.js'
 import { api, ApiError, type Review } from '../api.js'
-import { barWidth, busiestWeekday, eased, gestureStep, howOften, percentOf, perWeek, slideTheme, step, storySlides, type Slide } from '../lib/review.js'
+import { barWidth, busiestWeekday, eased, gestureStep, howOften, percentOf, slideTheme, step, storySlides, type Slide } from '../lib/review.js'
 import { formatMoney } from '../lib/money.js'
 import { useLoad } from '../session.js'
 import { locale, plural, t } from '../i18n.js'
@@ -27,7 +27,8 @@ const dayName = (date: string, style: 'short' | 'long' = 'long') => new Intl.Dat
 export function ReviewPage() {
   const { year: param } = useParams()
   const year = Number(param)
-  const review = useLoad(() => api.review(year).catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e))), [year])
+  // A year that isn't one, from a mangled link, is as closed as a year outside its days.
+  const review = useLoad(() => (Number.isInteger(year) ? api.review(year) : Promise.resolve(null)).catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e))), [year])
   if (review.error) return <p className="error">{review.error}</p>
   if (review.data === null) return <Closed />
   if (!review.data) return <p className="muted">{t('Loading…')}</p>
@@ -158,7 +159,7 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
       return <>
         <In className="kicker">{t('In {year} you spent', { year })}</In>
         <In order={1} className="huge num"><CountUp value={review.total} active={active} format={money} /></In>
-        <In order={4} className="lead">{purchases(review.purchases)}{', '}{t('about {n} a week', { n: perWeek(review.purchases, year, review.started) })}</In>
+        <In order={4} className="lead">{purchases(review.purchases)}{rateOf(review.purchases, review.started) && `, ${rateOf(review.purchases, review.started)}`}</In>
         {review.started && <In order={5} className="note">{t('Since you started in {month}.', { month: startedMonth(review.started, locale()) })}</In>}
       </>
     case 'months': {
@@ -200,7 +201,7 @@ function SlideContent({ slide, review, active, onClose }: { slide: Slide; review
         <In order={2} className="lead">{big!.merchant ? t('{merchant}, on {date}', { merchant: big!.merchant, date: dayName(big!.date) }) : t('On {date}', { date: dayName(big!.date) })}</In>
         <In order={3} className="note">{big!.category}</In>
         <AlsoWorth from={4} cards={more.map((p) => ({
-          key: `${p.date}${p.merchant}${p.amount}`,
+          key: p.id,
           body: <>
             <strong>{p.merchant ?? p.category}</strong>
             <span className="num">{money(p.amount)}</span>

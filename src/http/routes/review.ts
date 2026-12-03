@@ -1,5 +1,6 @@
 import { Review, ReviewParams, ReviewYears } from '../../api/review.js'
 import { fromCents } from '../../domain/money.js'
+import { notFound } from '../../ledger/errors.js'
 import { getYearReview, listReviews } from '../../ledger/yearReview.js'
 import type { App, RouteDeps } from '../app.js'
 
@@ -12,6 +13,7 @@ export function reviewRoutes(app: App, { run }: RouteDeps) {
     schema: { tags: ['summary'], summary: 'The caller\'s year in review, from their own purchases, private ones included. 404 outside its ten days in January or for a year with purchases in fewer than three months.', params: ReviewParams, response: { 200: Review } },
   }, async (request) => run(request, async (tx, caller) => {
     const review = await getYearReview(tx, caller, request.params.year)
+    if (!review) throw notFound('Review')
     const money = <T extends { amount: number }>(row: T) => ({ ...row, amount: fromCents(row.amount) })
     return {
       ...review,

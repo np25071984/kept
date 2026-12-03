@@ -8042,6 +8042,9 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string"
+                          },
                           "merchant": {
                             "nullable": true,
                             "type": "string"
@@ -8057,6 +8060,7 @@
                           }
                         },
                         "required": [
+                          "id",
                           "merchant",
                           "category",
                           "amount",
@@ -8093,7 +8097,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Each watched group's total in the purchases where it was answered."
+                      "description": "What was recorded in each watched group, with no estimate for purchases not checked for it."
                     }
                   },
                   "required": [

@@ -5,7 +5,6 @@ import { todayIn } from '../domain/dates.js'
 import { numericToCents } from '../domain/money.js'
 import { buildReview, openReviewYear, reviewYears, type YearReview } from '../domain/yearReview.js'
 import type { Caller } from './caller.js'
-import { notFound } from './errors.js'
 import { loadLines } from './lines.js'
 import { watchedGroups } from './watches.js'
 
@@ -22,9 +21,9 @@ export async function listReviews(tx: Tx, caller: Caller, now = new Date()): Pro
   return reviewYears(months.rows.map((r) => r.month), todayIn(caller.timezone, now)).filter((y) => y === year)
 }
 
-// 404 outside the review's days and for a year with purchases in too few months.
-export async function getYearReview(tx: Tx, caller: Caller, year: number, now = new Date()): Promise<YearReview> {
-  if (!(await listReviews(tx, caller, now)).includes(year)) throw notFound('Review')
+// Null outside the review's days and for a year with purchases in too few months.
+export async function getYearReview(tx: Tx, caller: Caller, year: number, now = new Date()): Promise<YearReview | null> {
+  if (!(await listReviews(tx, caller, now)).includes(year)) return null
   const from = `${year}-01-01`
   const to = `${year}-12-31`
   const lines = await loadLines(tx, tx

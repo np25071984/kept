@@ -21,7 +21,7 @@ describe('unsubscribe pages', () => {
   })
 
   it('confirms what was turned off', () => {
-    expect(donePage('en', 'all')).toContain('Kept won&#39;t send you summaries any more.')
+    expect(donePage('en', 'all')).toContain('Kept won&#39;t send you summaries or the year in review any more.')
     expect(donePage('ru', 'week')).toContain('еженедельную сводку')
     expect(brokenPage('en')).toContain('This link doesn&#39;t work')
   })

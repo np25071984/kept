@@ -55,10 +55,10 @@ export interface YearReview {
   // Where the member chose to buy, recurring bills left out: most purchases first, then most spent.
   merchants: { name: string; amount: Cents; purchases: number }[]
   // The largest purchases, recurring bills left out, each with its largest line's top-level category.
-  biggest: { merchant: string | null; category: string; amount: Cents; date: LocalDate }[]
+  biggest: { id: string; merchant: string | null; category: string; amount: Cents; date: LocalDate }[]
   // Spending by the day of the week it happened on, Monday first.
   weekdays: Cents[]
-  // What each watched group came to in the purchases where it was answered; no estimate for the rest.
+  // What was recorded in each watched group; no estimate for purchases not checked for it.
   watched: { group: string; total: Cents }[]
 }
 
@@ -104,7 +104,7 @@ function tally() {
 }
 
 // One purchase, added up from its lines, with the line that decides its category.
-interface Purchase { merchant: string | null; date: LocalDate; amount: Cents; largest: { category: string; amount: Cents } }
+interface Purchase { id: string; merchant: string | null; date: LocalDate; amount: Cents; largest: { category: string; amount: Cents } }
 
 // What the review page shows. Categories count at the top level, so a subcategory's spending sits in its parent and
 // the categories add up to the total.
@@ -119,7 +119,7 @@ export function buildReview(input: ReviewInput): YearReview {
   const weekdays: Cents[] = [0, 0, 0, 0, 0, 0, 0]
   for (const line of lines) {
     if (!line.repeat_id) {
-      const purchase = purchases.get(line.transaction_id) ?? { merchant: line.merchant, date: line.date, amount: 0, largest: { category: line.category, amount: -Infinity } }
+      const purchase = purchases.get(line.transaction_id) ?? { id: line.transaction_id, merchant: line.merchant, date: line.date, amount: 0, largest: { category: line.category, amount: -Infinity } }
       purchase.amount += line.amount
       if (line.amount > purchase.largest.amount) purchase.largest = { category: line.category, amount: line.amount }
       purchases.set(line.transaction_id, purchase)
@@ -141,7 +141,8 @@ export function buildReview(input: ReviewInput): YearReview {
     return { month, amount: byMonth.get(month) ?? 0 }
   })
   const busiest = months.reduce<{ month: string; amount: Cents } | null>((top, m) => (m.amount > (top?.amount ?? 0) ? m : top), null)
-  const allCategories = categories.rows().filter((c) => c.amount !== 0)
+  // A category refunds left at or below zero isn't where the money went; it stays in the total and other_categories.
+  const allCategories = categories.rows().filter((c) => c.amount > 0)
   const listed = allCategories.slice(0, REVIEW_CATEGORIES)
   const started = input.first_purchase.startsWith(year) && input.first_purchase.slice(5, 7) !== '01' ? input.first_purchase.slice(0, 7) : null
   const fullYearBefore = input.first_purchase <= `${input.year - 1}-01-31`
@@ -158,7 +159,7 @@ export function buildReview(input: ReviewInput): YearReview {
     other_categories: total - listed.reduce((sum, c) => sum + c.amount, 0),
     people: rank([...people.values()]).filter((p) => p.amount > 0).slice(0, REVIEW_PEOPLE),
     merchants: merchants.rows().filter((m) => m.amount > 0).sort((a, b) => b.purchases - a.purchases || b.amount - a.amount || a.name.localeCompare(b.name)).slice(0, REVIEW_MERCHANTS),
-    biggest: biggest.map((p) => ({ merchant: p.merchant, category: p.largest.category.split('/')[0]!, amount: p.amount, date: p.date })),
+    biggest: biggest.map((p) => ({ id: p.id, merchant: p.merchant, category: p.largest.category.split('/')[0]!, amount: p.amount, date: p.date })),
     weekdays,
     watched: input.watched.filter((w) => w.total > 0).map(({ group, total }) => ({ group, total })),
   }
