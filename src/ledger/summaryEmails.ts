@@ -3,15 +3,18 @@ import { inHousehold, type Db, type Tx } from '../db/db.js'
 import { isLanguage } from '../domain/language.js'
 import { numericToCents, toCents } from '../domain/money.js'
 import { buildSummary, comparedPeriod, memberSummaries, nextSendAt, SUMMARY_ATTEMPTS, SUMMARY_CONCURRENCY, SUMMARY_STALE_MS, summaryQuestions, type SummaryKind, type SummaryPeriod } from '../domain/summaryEmail.js'
+import { yearEmail } from '../domain/yearReview.js'
 import type { Caller } from './caller.js'
 import { listCaps } from './caps.js'
-import { MailRateLimited, type Mailer, type SummarySend } from './households.js'
+import { MailRateLimited, type Mailer, type SummarySend, type YearReviewSend } from './households.js'
 import { listQuestions } from './questions.js'
 import { getSummary } from './summary.js'
+import { getYearReview } from './yearReview.js'
 
-// The weekly and monthly summary emails (VISION.md §4.C, "Summary emails"), sent by the scheduler.
+// The weekly and monthly summary emails and the year in review (VISION.md §4.C, "Summary emails", "Year in review"),
+// sent by the scheduler.
 
-interface Member { user_id: string; household_id: string; timezone: string; weekly: boolean; monthly: boolean }
+interface Member { user_id: string; household_id: string; timezone: string; weekly: boolean; monthly: boolean; yearly: boolean }
 
 export function unsubscribeUrl(publicUrl: string, token: string, kind: SummaryKind): string {
   return `${publicUrl.replace(/\/$/, '')}/unsubscribe/${token}/${kind}`
@@ -64,7 +67,7 @@ async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Me
     .where('user_id', '=', member.user_id).where('kind', '=', period.kind).where('period', '=', period.key).execute())
   try {
     await pace()
-    await mailer.sendSummary(claimed)
+    await ('review' in claimed ? mailer.sendYearReview(claimed) : mailer.sendSummary(claimed))
   } catch (error) {
     await mark('failed', error instanceof MailRateLimited)
     throw error
@@ -77,7 +80,7 @@ async function sendSummary(db: Db, mailer: Mailer, publicUrl: string, member: Me
 // One statement claims the period: a second run at the same time waits on the row's lock, then finds it taken.
 // A retry sends what the first claim built, so Resend meets the idempotency key with the same body every time: it
 // returns the first answer when that one was delivered, and sends this one when it wasn't.
-async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<SummarySend | null> {
+async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: SummaryPeriod, now: Date): Promise<SummarySend | YearReviewSend | null> {
   const userId = member.user_id
   const claim = await tx.insertInto('summary_emails')
     .values({ household_id: member.household_id, user_id: userId, kind: period.kind, period: period.key, status: 'sending', claimed_at: now })
@@ -91,7 +94,7 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
     .returning('payload')
     .executeTakeFirst()
   if (!claim) return null
-  if (claim.payload) return claim.payload as unknown as SummarySend
+  if (claim.payload) return claim.payload as unknown as SummarySend | YearReviewSend
   const user = await tx
     .selectFrom('users')
     .innerJoin('households', 'households.id', 'users.household_id')
@@ -99,6 +102,24 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
     .where('users.id', '=', userId)
     .executeTakeFirstOrThrow()
   const caller: Caller = { user_id: user.id, household_id: user.household_id, role: user.role, name: user.name, timezone: user.timezone, currency: user.currency, client_id: null }
+  const row = tx.updateTable('summary_emails').where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key)
+  const base = {
+    to: user.email,
+    key: `summary/${userId}/${period.kind}/${period.key}`,
+    currency: user.currency,
+    links: { app: `${publicUrl.replace(/\/$/, '')}/app`, unsubscribe: unsubscribeUrl(publicUrl, user.unsubscribe_token, period.kind) },
+    language: isLanguage(user.language) ? user.language : 'en' as const,
+  }
+  if (period.kind === 'year') {
+    const review = await getYearReview(tx, caller, Number(period.key), now)
+    if (!review) {
+      await row.set({ status: 'empty' }).execute()
+      return null
+    }
+    const send: YearReviewSend = { ...base, review: yearEmail(review) }
+    await row.set({ payload: JSON.stringify(send) }).execute()
+    return send
+  }
   const compared = comparedPeriod(period)
   const byCategory = (p: SummaryPeriod) => getSummary(tx, caller, { from: p.from, to: p.to, group_by: 'category', period: 'total', scope: 'me' }, now)
   const current = await byCategory(period)
@@ -124,28 +145,21 @@ async function claimSummary(tx: Tx, publicUrl: string, member: Member, period: S
     questions: summaryQuestions((await listQuestions(tx, caller, now)).map((q) => q.kind)),
     caps: caps.map((c) => ({ name: (c.category ?? c.cost_center)!, amount: toCents(c.amount), spent: toCents(c.spent), period: c.period })),
   })
-  const row = tx.updateTable('summary_emails').where('user_id', '=', userId).where('kind', '=', period.kind).where('period', '=', period.key)
   if (!summary) {
     await row.set({ status: 'empty' }).execute()
     return null
   }
-  const send: SummarySend = {
-    to: user.email,
-    key: `summary/${userId}/${period.kind}/${period.key}`,
-    summary,
-    currency: user.currency,
-    links: { app: `${publicUrl.replace(/\/$/, '')}/app`, unsubscribe: unsubscribeUrl(publicUrl, user.unsubscribe_token, period.kind) },
-    language: isLanguage(user.language) ? user.language : 'en',
-  }
+  const send: SummarySend = { ...base, summary }
   await row.set({ payload: JSON.stringify(send) }).execute()
   return send
 }
 
-export type Unsubscribe = 'week' | 'month' | 'all'
+export type Unsubscribe = SummaryKind | 'all'
+export interface Subscriber { language: string | null; weekly: boolean; monthly: boolean; yearly: boolean }
 
-// The signed-out unsubscribe link: with `kind`, turns that summary off; without, only reads. Null for an unknown token.
-export async function unsubscribe(db: Db, token: string, kind: Unsubscribe | null): Promise<{ language: string | null; weekly: boolean; monthly: boolean } | null> {
+// The signed-out unsubscribe link: with `kind`, turns that email off; without, only reads. Null for an unknown token.
+export async function unsubscribe(db: Db, token: string, kind: Unsubscribe | null): Promise<Subscriber | null> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) return null
-  const rows = await sql<{ language: string | null; weekly: boolean; monthly: boolean }>`select * from kept_unsubscribe(${token}::uuid, ${kind})`.execute(db)
+  const rows = await sql<Subscriber>`select * from kept_unsubscribe(${token}::uuid, ${kind})`.execute(db)
   return rows.rows[0] ?? null
 }

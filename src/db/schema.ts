@@ -26,6 +26,7 @@ export interface Database {
     introduced_at: Timestamp | null
     weekly_summary: Generated<boolean>
     monthly_summary: Generated<boolean>
+    yearly_review: Generated<boolean>
     unsubscribe_token: Generated<string>
     created_at: Generated<Date>
   }
@@ -155,7 +156,7 @@ export interface Database {
   summary_emails: {
     household_id: string
     user_id: string
-    kind: 'week' | 'month'
+    kind: 'week' | 'month' | 'year'
     period: string
     status: 'empty' | 'sending' | 'sent' | 'failed'
     attempts: Generated<number>

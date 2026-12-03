@@ -1,5 +1,5 @@
 import { MailRateLimited, type Mailer } from '../ledger/households.js'
-import { accountDeletedEmail, inviteEmail, inviteToMemberEmail, signInCodeEmail, summaryEmail, type Email } from './templates.js'
+import { accountDeletedEmail, inviteEmail, inviteToMemberEmail, signInCodeEmail, summaryEmail, yearReviewEmail, type Email } from './templates.js'
 
 // Sends Kept's email through Resend's HTTP API (IMPLEMENTATION.md §6).
 
@@ -33,15 +33,17 @@ export function resendMailer(input: { apiKey: string; from: string; fetch?: type
     const message = `Resend refused the email (${response.status}): ${body.slice(0, 200)}`
     throw rateLimited(response.status, body) ? new MailRateLimited(message) : new Error(message)
   }
+  const periodic = (key: string, unsubscribe: string) => ({
+    emailHeaders: { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    idempotencyKey: key,
+    timeoutMs: SUMMARY_TIMEOUT_MS,
+  })
   return {
     sendInvite: (invite) => send(invite.to, inviteEmail(invite, invite.language)),
     sendInviteToMember: (invite) => send(invite.to, inviteToMemberEmail(invite, invite.language)),
     sendSignInCode: ({ to, code, language }) => send(to, signInCodeEmail(code, language)),
     sendAccountDeleted: ({ to, by, language }) => send(to, accountDeletedEmail(by, language)),
-    sendSummary: ({ to, key, summary, currency, links, language }) => send(to, summaryEmail(summary, currency, links, language), {
-      emailHeaders: { 'List-Unsubscribe': `<${links.unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      idempotencyKey: key,
-      timeoutMs: SUMMARY_TIMEOUT_MS,
-    }),
+    sendSummary: ({ to, key, summary, currency, links, language }) => send(to, summaryEmail(summary, currency, links, language), periodic(key, links.unsubscribe)),
+    sendYearReview: ({ to, key, review, currency, links, language }) => send(to, yearReviewEmail(review, currency, links, language), periodic(key, links.unsubscribe)),
   }
 }

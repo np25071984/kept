@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askPage, brokenPage, donePage, unsubscribeChoice } from '../../src/http/unsubscribe.js'
+import { askPage, brokenPage, donePage, othersOn, unsubscribeChoice } from '../../src/http/unsubscribe.js'
 
 describe('unsubscribeChoice', () => {
   it('turns off the link\'s summary, or both when the page asks for all', () => {
@@ -21,8 +21,19 @@ describe('unsubscribe pages', () => {
   })
 
   it('confirms what was turned off', () => {
-    expect(donePage('en', 'all')).toContain('Kept won&#39;t send you summaries any more.')
+    expect(donePage('en', 'all')).toContain('Kept won&#39;t send you summaries or the year in review any more.')
     expect(donePage('ru', 'week')).toContain('еженедельную сводку')
     expect(brokenPage('en')).toContain('This link doesn&#39;t work')
+  })
+})
+
+describe('the year in review link', () => {
+  it('asks about the review and offers all when another email is on', () => {
+    expect(askPage('en', '/unsubscribe/abc/year', 'year', false)).toContain('Unsubscribe from the year in review?')
+    expect(askPage('ru', '/unsubscribe/abc/year', 'year', false)).toContain('Отписаться от итогов года?')
+    expect(donePage('en', 'year')).toContain('send you the year in review any more')
+    expect(othersOn({ weekly: false, monthly: false, yearly: true }, 'year')).toBe(false)
+    expect(othersOn({ weekly: false, monthly: true, yearly: true }, 'year')).toBe(true)
+    expect(othersOn({ weekly: false, monthly: false, yearly: true }, 'week')).toBe(true)
   })
 })

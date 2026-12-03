@@ -17,6 +17,7 @@ import { ledgerRoutes } from './routes/ledger.js'
 import { transactionRoutes } from './routes/transactions.js'
 import { connectionRoutes } from './routes/connections.js'
 import { exportRoutes } from './routes/export.js'
+import { reviewRoutes } from './routes/review.js'
 import { webRoutes } from './web.js'
 import { mcpRoutes } from '../mcp/server.js'
 import { VERSION } from '../version.js'
@@ -130,6 +131,7 @@ export async function buildApp(deps: AppDeps): Promise<App> {
   ledgerRoutes(app, routeDeps)
   householdRoutes(app, routeDeps)
   exportRoutes(app, routeDeps)
+  reviewRoutes(app, routeDeps)
   connectionRoutes(app, { db: deps.db, oauth })
   mcpRoutes(app, deps.publicUrl)
   oauthRoutes(app, { db: deps.db, mailer: deps.mailer, oauth, humanCheck: deps.humanCheck ?? null })

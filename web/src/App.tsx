@@ -10,6 +10,7 @@ import { PurchasePage } from './pages/Purchase.js'
 import { PurchasesPage } from './pages/Purchases.js'
 import { RecurringPage } from './pages/Recurring.js'
 import { ReportsPage } from './pages/Reports.js'
+import { ReviewPage } from './pages/Review.js'
 import { HouseholdPage, ProfilePage, SettingsLayout } from './pages/Settings.js'
 import { NotificationsPage } from './pages/Notifications.js'
 import { messageFor, SessionContext, SIGNED_OUT, useLoad, type Session } from './session.js'
@@ -32,6 +33,7 @@ export function App() {
           <Route path="reports/household" element={<ReportsPage scope="household" tab="category" />} />
           <Route path="reports/household/people" element={<ReportsPage scope="household" tab="people" />} />
           <Route path="reports/household/merchants" element={<ReportsPage scope="household" tab="merchants" />} />
+          <Route path="review/:year" element={<ReviewPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="preferences" element={<PreferencesPage />} />
           <Route path="settings" element={<SettingsLayout />}>
@@ -108,6 +110,7 @@ function SignedIn({ onSignOut }: { onSignOut: () => void }) {
   const base = useLoad(() => Promise.all([api.setup(), api.categories(), api.costCenters()]), [])
   const [unseenVersion, setUnseenVersion] = useState(0)
   const questions = useLoad(() => api.questions(), [unseenVersion])
+  const reviews = useLoad(() => api.reviews(), [])
   const refreshUnseen = useCallback(() => setUnseenVersion((v) => v + 1), [])
 
   // The member's saved language wins over the browser's; switching reloads once with it.
@@ -123,7 +126,7 @@ function SignedIn({ onSignOut }: { onSignOut: () => void }) {
   // A reload keeps the last data on screen, so editing the vocabulary doesn't flash the whole app.
   if (!base.data) return <Centered><p className="muted">{t('Loading…')}</p></Centered>
   const [setup, categories, costCenters] = base.data
-  const session: Session = { setup, categories, costCenters, unseen: questions.data?.length ?? 0, needsAssistant: questions.data?.some((q) => q.kind === 'connect') ?? false, refreshUnseen, refreshVocabulary: base.reload }
+  const session: Session = { setup, categories, costCenters, unseen: questions.data?.length ?? 0, needsAssistant: questions.data?.some((q) => q.kind === 'connect') ?? false, review: reviews.data?.[0] ?? null, refreshUnseen, refreshVocabulary: base.reload }
   return (
     <SessionContext.Provider value={session}>
       <Header onSignOut={onSignOut} />

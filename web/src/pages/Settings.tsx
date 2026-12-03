@@ -86,10 +86,10 @@ export function ProfilePage() {
   )
 }
 
-// Settings → Profile → Summary emails: each one turns on or off as soon as it is clicked (VISION.md §4.C).
+// Settings → Profile → Summary emails and the year in review: each turns on or off as soon as it is clicked (VISION.md §4.C).
 function SummariesSection() {
   const { setup, refreshVocabulary } = useSession()
-  const [on, setOn] = useState({ weekly_summary: setup.you.weekly_summary, monthly_summary: setup.you.monthly_summary })
+  const [on, setOn] = useState({ weekly_summary: setup.you.weekly_summary, monthly_summary: setup.you.monthly_summary, yearly_review: setup.you.yearly_review })
   const { busy, error, act } = useAction()
   const toggle = async (key: keyof typeof on, value: boolean) => {
     if (!(await act(() => api.updateMe({ [key]: value })))) return
@@ -103,7 +103,9 @@ function SummariesSection() {
       <div className="switches">
         <label className="switch"><input type="checkbox" role="switch" checked={on.weekly_summary} disabled={busy} onChange={(e) => toggle('weekly_summary', e.target.checked)} /> {t('Weekly, on Monday')}</label>
         <label className="switch"><input type="checkbox" role="switch" checked={on.monthly_summary} disabled={busy} onChange={(e) => toggle('monthly_summary', e.target.checked)} /> {t('Monthly, on the 1st')}</label>
+        <label className="switch"><input type="checkbox" role="switch" checked={on.yearly_review} disabled={busy} onChange={(e) => toggle('yearly_review', e.target.checked)} /> {t('Your year in review, on January 2')}</label>
       </div>
+      <p className="muted small">{t('The year in review is on until you turn it off, and comes only after a year with purchases in at least three months.')}</p>
       {error && <p className="error">{error}</p>}
     </section>
   )

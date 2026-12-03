@@ -15,6 +15,7 @@ export interface Harness {
   codes: { to: string; code: string; link: string; language?: string }[]
   deletions: { to: string; by: 'self' | 'owner'; language?: string }[]
   summaries: Parameters<Mailer['sendSummary']>[0][]
+  reviews: Parameters<Mailer['sendYearReview']>[0][]
   mailer: Mailer
   close(): Promise<void>
 }
@@ -29,17 +30,19 @@ export async function startHarness(): Promise<Harness> {
   const codes: { to: string; code: string; link: string; language?: string }[] = []
   const deletions: Harness['deletions'] = []
   const summaries: Harness['summaries'] = []
+  const reviews: Harness['reviews'] = []
   const mailer: Mailer = {
     async sendInvite({ to, link }) { invites.push({ to, link }) },
     async sendInviteToMember({ to }) { invites.push({ to, link: '' }) },
     async sendSignInCode(input) { codes.push(input) },
     async sendAccountDeleted(input) { deletions.push(input) },
     async sendSummary(input) { summaries.push(input) },
+    async sendYearReview(input) { reviews.push(input) },
   }
   // Tests make more requests from one address than a person would; oauth.test.ts checks the limits.
   const app = await buildApp({ db, mailer, publicUrl: 'https://kept.test', limitRequests: false })
   return {
-    app, db, owner, invites, codes, deletions, summaries, mailer,
+    app, db, owner, invites, codes, deletions, summaries, reviews, mailer,
     async close() {
       await app.close()
       await db.destroy()
