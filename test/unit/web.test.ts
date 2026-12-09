@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { formFromTransaction, patchFromForm, restCents, validateForm, type PurchaseForm } from '../../web/src/lib/editor.js'
 import { formatDate, formatMoney, parseAmount } from '../../web/src/lib/money.js'
+import { abandonedKeys, PENDING_TTL_MS, pendingKey, pendingValue, readPending } from '../../web/src/lib/pendingSignIn.js'
 import { challengeFor, randomString } from '../../web/src/lib/pkce.js'
 import type { Transaction } from '../../web/src/lib/types.js'
 
@@ -66,6 +67,31 @@ describe('PKCE', () => {
     const verifier = randomString()
     expect(verifier).toMatch(/^[A-Za-z0-9_-]{43}$/)
     expect(await challengeFor(verifier)).toBe(createHash('sha256').update(verifier).digest('base64url'))
+  })
+})
+
+describe('pending sign-in', () => {
+  const now = 1_800_000_000_000
+  it('reads back what was stored, under the sign-in\'s state', () => {
+    expect(pendingKey('abc')).toBe('kept.sign_in.abc')
+    expect(readPending(pendingValue('v1', '/purchases', now), now + 60_000)).toEqual({ verifier: 'v1', returnTo: '/purchases', created: now })
+  })
+  it('refuses a missing, malformed, expired or future-dated entry', () => {
+    expect(readPending(null, now)).toBeNull()
+    expect(readPending('{', now)).toBeNull()
+    expect(readPending('null', now)).toBeNull()
+    expect(readPending(JSON.stringify({ verifier: 'v1', created: now }), now)).toBeNull()
+    expect(readPending(pendingValue('v1', '/', now), now + PENDING_TTL_MS)).toBeNull()
+    expect(readPending(pendingValue('v1', '/', now + 60_000), now)).toBeNull()
+  })
+  it('lists only the sign-ins that can no longer finish', () => {
+    const entries: [string, string | null][] = [
+      ['kept.sign_in.live', pendingValue('v1', '/', now - 60_000)],
+      ['kept.sign_in.old', pendingValue('v2', '/', now - PENDING_TTL_MS)],
+      ['kept.sign_in.junk', 'x'],
+      ['kept.refresh_token', 'r1'],
+    ]
+    expect(abandonedKeys(entries, now)).toEqual(['kept.sign_in.old', 'kept.sign_in.junk'])
   })
 })
 

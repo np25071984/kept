@@ -1,12 +1,12 @@
 import { t } from './i18n.js'
+import { abandonedKeys, pendingKey, pendingValue, readPending } from './lib/pendingSignIn.js'
 import { challengeFor, randomString } from './lib/pkce.js'
 
 // The web UI signs in as Kept's built-in OAuth client with PKCE, through the same email-code pages assistants use
-// (IMPLEMENTATION.md §5.4). The refresh token stays in localStorage; access tokens live in memory.
+// (IMPLEMENTATION.md §5.4). The refresh token and the pending sign-in stay in localStorage; access tokens live in memory.
 
 const CLIENT_ID = 'kept-web'
 const REFRESH_KEY = 'kept.refresh_token'
-const PENDING_KEY = 'kept.sign_in'
 
 interface Metadata {
   authorization_endpoint: string
@@ -66,7 +66,10 @@ export async function signIn(returnTo: string): Promise<void> {
   const { authorization_endpoint } = await loadMetadata()
   const verifier = randomString()
   const state = randomString(16)
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, returnTo }))
+  const now = Date.now()
+  const entries = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).map((key): [string, string | null] => [key, localStorage.getItem(key)])
+  for (const key of abandonedKeys(entries, now)) localStorage.removeItem(key)
+  localStorage.setItem(pendingKey(state), pendingValue(verifier, returnTo, now))
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
     response_type: 'code',
@@ -85,10 +88,12 @@ export async function signIn(returnTo: string): Promise<void> {
 // Finishes sign-in on /app/callback and returns where to go next.
 export async function completeSignIn(search: string): Promise<string> {
   const params = new URLSearchParams(search)
-  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as { verifier: string; state: string; returnTo: string } | null
-  sessionStorage.removeItem(PENDING_KEY)
+  const state = params.get('state')
+  // Read once: a callback opened again finds nothing.
+  const pending = state ? readPending(localStorage.getItem(pendingKey(state)), Date.now()) : null
+  if (state) localStorage.removeItem(pendingKey(state))
   if (params.get('error')) throw new Error(params.get('error_description') ?? t('Sign-in was cancelled.'))
-  if (!pending || params.get('state') !== pending.state || !params.get('code')) throw new Error(t('This sign-in expired or was started in another window. Sign in again.'))
+  if (!pending || !params.get('code')) throw new Error(t('This sign-in expired or was started in another window. Sign in again.'))
   const tokens = await tokenRequest({ grant_type: 'authorization_code', code: params.get('code')!, redirect_uri: redirectUri(), code_verifier: pending.verifier })
   if (!tokens) throw new Error(t("Kept didn't accept the sign-in. Try again."))
   store(tokens)
