@@ -7,7 +7,7 @@ export const ru: Record<string, string> = {
   "Sign-in didn't finish": 'Вход не завершён',
   'Sign in again': 'Войти снова',
   'Sign-in was cancelled.': 'Вход отменён.',
-  'This sign-in expired or was started in another window. Sign in again.': 'Этот вход устарел или был начат в другом окне. Войдите снова.',
+  'This sign-in expired or was started in another window. Sign in again.': 'Эта попытка входа устарела или была начата в другом окне.',
   "Kept didn't accept the sign-in. Try again.": 'Kept не принял вход. Попробуйте ещё раз.',
   'Taking you to sign-in…': 'Переходим ко входу…',
   'Try again': 'Попробовать снова',
