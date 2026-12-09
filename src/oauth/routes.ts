@@ -141,9 +141,8 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
       if (deps.humanCheck && humanCheckNeeded(await codeSentTo(deps.db, interaction.uid), email) && !(await deps.humanCheck.verify(request.body?.[TURNSTILE_FIELD] ?? '', request.ip))) {
         return refuse("We couldn't confirm you're a person. Try again.", 400)
       }
-      const link = (code: string) => `${deps.oauth.issuer}/oauth/interaction/${interaction.uid}/code?code=${code}`
       try {
-        if ((await sendCode(deps.db, deps.mailer, interaction.uid, email, request.ip, link, langOf(request))) === 'limited') return refuse('Too many codes were requested. Try again in an hour.', 429)
+        if ((await sendCode(deps.db, deps.mailer, interaction.uid, email, request.ip, langOf(request))) === 'limited') return refuse('Too many codes were requested. Try again in an hour.', 429)
       } catch (error) {
         request.log.error(error, 'sign-in code not sent')
         return refuse("We couldn't send the code just now. Try again in a minute.", 503)
@@ -161,8 +160,6 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
       return html(reply, codePage(langOf(request), interaction.uid, 'your email', 'That code is wrong or expired. Check it, or send a new one.'), 400)
     }
     scope.post<{ Params: { uid: string }; Body: Form }>('/oauth/interaction/:uid/code', options, async (request, reply) => verify(request, reply, request.body?.code ?? ''))
-    // The emailed link: works when opened in the browser that started sign-in.
-    scope.get<{ Params: { uid: string }; Querystring: Form }>('/oauth/interaction/:uid/code', options, async (request, reply) => verify(request, reply, request.query.code ?? ''))
 
     scope.post<{ Params: { uid: string }; Body: Form }>('/oauth/interaction/:uid/join', options, async (request, reply) => {
       const interaction = await details(request, reply)

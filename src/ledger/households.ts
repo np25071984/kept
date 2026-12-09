@@ -172,7 +172,7 @@ export interface Mailer {
   sendInvite(input: { to: string; link: string; connect: string; inviter: string; household: string; language?: Language }): Promise<void>
   // An invite to an email that already has an account: it can't join, so the email carries no link.
   sendInviteToMember(input: { to: string; inviter: string; household: string; language?: Language }): Promise<void>
-  sendSignInCode(input: { to: string; code: string; link: string; language?: Language }): Promise<void>
+  sendSignInCode(input: { to: string; code: string; language?: Language }): Promise<void>
   // Sent after a deletion commits: the proof of it, and the alarm if the member didn't do it.
   sendAccountDeleted(input: { to: string; by: 'self' | 'owner'; language?: Language }): Promise<void>
   // `key` names the member's summary for one period; the mailer delivers it once.

@@ -12,7 +12,7 @@ export interface Harness {
   db: Db
   owner: Db
   invites: { to: string; link: string }[]
-  codes: { to: string; code: string; link: string; language?: string }[]
+  codes: { to: string; code: string; language?: string }[]
   deletions: { to: string; by: 'self' | 'owner'; language?: string }[]
   summaries: Parameters<Mailer['sendSummary']>[0][]
   reviews: Parameters<Mailer['sendYearReview']>[0][]
@@ -27,7 +27,7 @@ export async function startHarness(): Promise<Harness> {
   await migrateToLatest(owner)
   const db = createDb(APP_URL)
   const invites: { to: string; link: string }[] = []
-  const codes: { to: string; code: string; link: string; language?: string }[] = []
+  const codes: { to: string; code: string; language?: string }[] = []
   const deletions: Harness['deletions'] = []
   const summaries: Harness['summaries'] = []
   const reviews: Harness['reviews'] = []

@@ -10,8 +10,8 @@ export function logMailer(log: (message: string) => void = console.log): Mailer 
     async sendInviteToMember({ to, inviter, household }) {
       log(`Invite for ${to}: ${inviter} invited you to ${household} on Kept, but this email already has an account.`)
     },
-    async sendSignInCode({ to, code, link }) {
-      log(`Sign-in code for ${to}: ${code} (or open ${link} in the same browser)`)
+    async sendSignInCode({ to, code }) {
+      log(`Sign-in code for ${to}: ${code}`)
     },
     async sendAccountDeleted({ to, by }) {
       log(`Account deleted for ${to}, by ${by === 'self' ? 'its member' : 'an owner'}.`)
