@@ -76,17 +76,18 @@ describe('pending sign-in', () => {
     expect(pendingKey('abc')).toBe('kept.sign_in.abc')
     expect(readPending(pendingValue('v1', '/purchases', now), now + 60_000)).toEqual({ verifier: 'v1', returnTo: '/purchases', created: now })
   })
-  it('refuses a missing, malformed, expired or future-dated entry', () => {
+  it('refuses a missing, malformed or expired entry, and tolerates a clock set back', () => {
     expect(readPending(null, now)).toBeNull()
     expect(readPending('{', now)).toBeNull()
     expect(readPending('null', now)).toBeNull()
     expect(readPending(JSON.stringify({ verifier: 'v1', created: now }), now)).toBeNull()
     expect(readPending(pendingValue('v1', '/', now), now + PENDING_TTL_MS)).toBeNull()
-    expect(readPending(pendingValue('v1', '/', now + 60_000), now)).toBeNull()
+    expect(readPending(pendingValue('v1', '/', now + 60_000), now)).toMatchObject({ verifier: 'v1' })
   })
   it('lists only the sign-ins that can no longer finish', () => {
-    const entries: [string, string | null][] = [
-      ['kept.sign_in.live', pendingValue('v1', '/', now - 60_000)],
+    const entries: [string | null, string | null][] = [
+      [null, null],
+      ['kept.sign_in.live', pendingValue('v1', '/', now - PENDING_TTL_MS + 60_000)],
       ['kept.sign_in.old', pendingValue('v2', '/', now - PENDING_TTL_MS)],
       ['kept.sign_in.junk', 'x'],
       ['kept.refresh_token', 'r1'],

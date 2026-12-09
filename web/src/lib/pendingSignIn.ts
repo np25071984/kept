@@ -8,8 +8,8 @@ export interface PendingSignIn {
 }
 
 const PREFIX = 'kept.sign_in.'
-// Longer than the emailed code lives, so an entry outlasts every sign-in that can still finish.
-export const PENDING_TTL_MS = 15 * 60_000
+// As long as the server keeps the sign-in open (the Interaction TTL, src/oauth/provider.ts).
+export const PENDING_TTL_MS = 60 * 60_000
 
 export const pendingKey = (state: string) => PREFIX + state
 
@@ -23,13 +23,14 @@ export function readPending(raw: string | null, now: number): PendingSignIn | nu
   try {
     const value = JSON.parse(raw) as Partial<PendingSignIn> | null
     if (typeof value?.verifier !== 'string' || typeof value.returnTo !== 'string' || typeof value.created !== 'number') return null
-    return now - value.created < PENDING_TTL_MS && value.created <= now ? (value as PendingSignIn) : null
+    // A clock set back mid-sign-in makes the age negative; the server's own TTL still bounds it.
+    return now - value.created < PENDING_TTL_MS ? (value as PendingSignIn) : null
   } catch {
     return null
   }
 }
 
-// Keys of abandoned sign-ins, given every stored key and its value.
-export function abandonedKeys(entries: [string, string | null][], now: number): string[] {
-  return entries.filter(([key, raw]) => key.startsWith(PREFIX) && !readPending(raw, now)).map(([key]) => key)
+// Keys of abandoned sign-ins, given every stored key and its value. A key another tab removed mid-scan reads as null.
+export function abandonedKeys(entries: [string | null, string | null][], now: number): string[] {
+  return entries.filter((entry): entry is [string, string | null] => entry[0]?.startsWith(PREFIX) === true && !readPending(entry[1], now)).map(([key]) => key)
 }

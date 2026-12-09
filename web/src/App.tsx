@@ -70,7 +70,7 @@ function Callback() {
     <Centered>
       <h1>{t('Sign-in didn\'t finish')}</h1>
       <p className="error">{error}</p>
-      <button className="primary" onClick={() => signIn('/purchases')}>{t('Sign in again')}</button>
+      <button className="primary" onClick={() => signIn('/purchases').catch((e) => setError(messageFor(e)))}>{t('Sign in again')}</button>
     </Centered>
   )
 }

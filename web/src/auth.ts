@@ -67,9 +67,16 @@ export async function signIn(returnTo: string): Promise<void> {
   const verifier = randomString()
   const state = randomString(16)
   const now = Date.now()
-  const entries = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).map((key): [string, string | null] => [key, localStorage.getItem(key)])
-  for (const key of abandonedKeys(entries, now)) localStorage.removeItem(key)
-  localStorage.setItem(pendingKey(state), pendingValue(verifier, returnTo, now))
+  try {
+    const entries = Array.from({ length: localStorage.length }, (_, i): [string | null, string | null] => {
+      const key = localStorage.key(i)
+      return [key, key == null ? null : localStorage.getItem(key)]
+    })
+    for (const key of abandonedKeys(entries, now)) localStorage.removeItem(key)
+    localStorage.setItem(pendingKey(state), pendingValue(verifier, returnTo, now))
+  } catch {
+    throw new Error(t("This browser doesn't let Kept store data, which signing in needs. Allow site data for Kept and try again."))
+  }
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
     response_type: 'code',
@@ -85,13 +92,25 @@ export async function signIn(returnTo: string): Promise<void> {
   location.replace(`${authorization_endpoint}?${params}`)
 }
 
-// Finishes sign-in on /app/callback and returns where to go next.
-export async function completeSignIn(search: string): Promise<string> {
+// Finishes sign-in on /app/callback and returns where to go next. One run per callback URL, so a second render of the
+// page (StrictMode in development) waits for the first instead of finding its entry gone.
+let completing: { search: string; result: Promise<string> } | null = null
+export function completeSignIn(search: string): Promise<string> {
+  if (completing?.search !== search) completing = { search, result: finishSignIn(search) }
+  return completing.result
+}
+
+async function finishSignIn(search: string): Promise<string> {
   const params = new URLSearchParams(search)
   const state = params.get('state')
   // Read once: a callback opened again finds nothing.
-  const pending = state ? readPending(localStorage.getItem(pendingKey(state)), Date.now()) : null
-  if (state) localStorage.removeItem(pendingKey(state))
+  let pending = null
+  try {
+    pending = state ? readPending(localStorage.getItem(pendingKey(state)), Date.now()) : null
+    if (state) localStorage.removeItem(pendingKey(state))
+  } catch {
+    // Unreadable storage leaves nothing to finish with.
+  }
   if (params.get('error')) throw new Error(params.get('error_description') ?? t('Sign-in was cancelled.'))
   if (!pending || !params.get('code')) throw new Error(t('This sign-in expired or was started in another window. Sign in again.'))
   const tokens = await tokenRequest({ grant_type: 'authorization_code', code: params.get('code')!, redirect_uri: redirectUri(), code_verifier: pending.verifier })
