@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { challengeFor, randomString } from './lib/pkce.js'
 
 // The web UI signs in as Kept's built-in OAuth client with PKCE, through the same email-code pages assistants use
@@ -86,10 +87,10 @@ export async function completeSignIn(search: string): Promise<string> {
   const params = new URLSearchParams(search)
   const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as { verifier: string; state: string; returnTo: string } | null
   sessionStorage.removeItem(PENDING_KEY)
-  if (params.get('error')) throw new Error(params.get('error_description') ?? 'Sign-in was cancelled.')
-  if (!pending || params.get('state') !== pending.state || !params.get('code')) throw new Error('This sign-in link is stale. Sign in again.')
+  if (params.get('error')) throw new Error(params.get('error_description') ?? t('Sign-in was cancelled.'))
+  if (!pending || params.get('state') !== pending.state || !params.get('code')) throw new Error(t('This sign-in expired or was started in another window. Sign in again.'))
   const tokens = await tokenRequest({ grant_type: 'authorization_code', code: params.get('code')!, redirect_uri: redirectUri(), code_verifier: pending.verifier })
-  if (!tokens) throw new Error('Kept didn\'t accept the sign-in. Try again.')
+  if (!tokens) throw new Error(t("Kept didn't accept the sign-in. Try again."))
   store(tokens)
   return pending.returnTo
 }

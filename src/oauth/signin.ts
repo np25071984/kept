@@ -30,7 +30,7 @@ async function findInvite(db: Db, email: string): Promise<OpenInvite | null> {
 
 // Every email gets a code, so the pages never reveal who has an account (VISION.md §3.6, "One way in"), up to the hourly
 // limits per email, per IP address and in all.
-export async function sendCode(db: Db, mailer: Mailer, uid: string, email: string, ip: string, link: (code: string) => string, language: Language = 'en'): Promise<'sent' | 'limited'> {
+export async function sendCode(db: Db, mailer: Mailer, uid: string, email: string, ip: string, language: Language = 'en'): Promise<'sent' | 'limited'> {
   const address = email.trim().toLowerCase()
   const since = new Date(Date.now() - CODE_WINDOW_MS)
   // Only sent codes are recorded, so the hour's rows stay under CODES_PER_HOUR.
@@ -44,7 +44,7 @@ export async function sendCode(db: Db, mailer: Mailer, uid: string, email: strin
     .insertInto('sign_in_codes')
     .values({ interaction_uid: uid, email: address, code_hash: hashCode(uid, code), expires_at: new Date(Date.now() + CODE_MINUTES * 60_000) })
     .execute()
-  await mailer.sendSignInCode({ to: address, code, link: link(code), language })
+  await mailer.sendSignInCode({ to: address, code, language })
   return 'sent'
 }
 

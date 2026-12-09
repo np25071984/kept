@@ -46,7 +46,7 @@ describe('resendMailer', () => {
   it('posts the email to Resend, waits for its answer and reports a refusal', async () => {
     const calls: { url: string; init: RequestInit }[] = []
     const ok = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response('{"id":"1"}') }) as typeof fetch
-    await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch: ok }).sendSignInCode({ to: 'sam@example.com', code: '123456', link: 'https://x' })
+    await resendMailer({ apiKey: 're_test', from: 'Kept <noreply@kept-ledger.com>', fetch: ok }).sendSignInCode({ to: 'sam@example.com', code: '123456' })
     expect(calls[0]!.url).toBe('https://api.resend.com/emails')
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer re_test')
     expect(calls[0]!.init.signal).toBeUndefined()
@@ -54,7 +54,7 @@ describe('resendMailer', () => {
     expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ from: 'Kept <noreply@kept-ledger.com>', to: ['sam@example.com'], subject: 'Kept sign-in code: 123456' })
 
     const refused = (async () => new Response('domain not verified', { status: 403 })) as typeof fetch
-    await expect(resendMailer({ apiKey: 're_test', from: 'x', fetch: refused }).sendSignInCode({ to: 'a@b.c', code: '1', link: '' })).rejects.toThrow('Resend refused the email (403)')
+    await expect(resendMailer({ apiKey: 're_test', from: 'x', fetch: refused }).sendSignInCode({ to: 'a@b.c', code: '1' })).rejects.toThrow('Resend refused the email (403)')
   })
 })
 
