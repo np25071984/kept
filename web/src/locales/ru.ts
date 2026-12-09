@@ -4,7 +4,7 @@ export const ru: Record<string, string> = {
   // Shell and header
   "There's nothing here.": 'Здесь ничего нет.',
   'Signing you in…': 'Входим…',
-  "Sign-in didn't finish": 'Вход не завершён',
+  "Sign-in didn't finish": 'Не удалось войти',
   'Sign in again': 'Войти снова',
   'Sign-in was cancelled.': 'Попытка входа отменена.',
   'This sign-in expired or was started in another window. Sign in again.': 'Эта попытка входа устарела или была начата в другом окне.',
