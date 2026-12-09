@@ -8,6 +8,7 @@ export const ru: Record<string, string> = {
   'Sign in again': 'Войти снова',
   'Sign-in was cancelled.': 'Попытка входа отменена.',
   'This sign-in expired or was started in another window. Sign in again.': 'Эта попытка входа устарела или была начата в другом окне.',
+"This browser doesn't let Kept store data, which signing in needs. Allow site data for Kept and try again.": 'Этот браузер не разрешает Kept сохранять данные, а без них войти нельзя. Разрешите данные сайтов для Kept и попробуйте снова.',
   "Kept didn't accept the sign-in. Try again.": 'Kept не принял вход. Попробуйте ещё раз.',
   'Taking you to sign-in…': 'Переходим ко входу…',
   'Try again': 'Попробовать снова',
