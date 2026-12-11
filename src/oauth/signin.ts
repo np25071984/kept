@@ -2,7 +2,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { sql } from 'kysely'
 import { inHousehold, type Db } from '../db/db.js'
 import type { Language } from '../domain/language.js'
-import { CODE_MINUTES, CODE_WINDOW_MS, codeAllowed, codeUsable, withinJoinWindow } from '../domain/throttle.js'
+import { CODE_MINUTES, CODE_WINDOW_MS, codeUsable, nextCodeAt, withinJoinWindow } from '../domain/throttle.js'
 import { createHouseholdForEmail, joinHousehold, type Mailer } from '../ledger/households.js'
 
 // Members sign in with a six-digit code emailed to them (IMPLEMENTATION.md §5.4). The code is typed into the browser that
@@ -29,14 +29,15 @@ async function findInvite(db: Db, email: string): Promise<OpenInvite | null> {
 }
 
 // Every email gets a code, so the pages never reveal who has an account (VISION.md §3.6, "One way in"), up to the hourly
-// limits per email, per IP address and in all.
-export async function sendCode(db: Db, mailer: Mailer, uid: string, email: string, ip: string, language: Language = 'en'): Promise<'sent' | 'limited'> {
+// limits per email, per IP address and in all. A refused request learns when the next code is allowed.
+export async function sendCode(db: Db, mailer: Mailer, uid: string, email: string, ip: string, language: Language = 'en'): Promise<'sent' | { retryAt: Date }> {
   const address = email.trim().toLowerCase()
   const since = new Date(Date.now() - CODE_WINDOW_MS)
   // Only sent codes are recorded, so the hour's rows stay under CODES_PER_HOUR.
   const earlier = await db.selectFrom('sign_in_requests').select(['email', 'ip', 'created_at']).where('created_at', '>', since).execute()
   const at = (key: 'email' | 'ip', value: string) => earlier.filter((r) => r[key] === value).map((r) => new Date(r.created_at))
-  if (!codeAllowed(at('email', address), at('ip', ip), earlier.map((r) => new Date(r.created_at)), new Date())) return 'limited'
+  const retryAt = nextCodeAt(at('email', address), at('ip', ip), earlier.map((r) => new Date(r.created_at)), new Date())
+  if (retryAt) return { retryAt }
   await db.insertInto('sign_in_requests').values({ email: address, ip }).execute()
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   await db.deleteFrom('sign_in_codes').where('interaction_uid', '=', uid).execute()

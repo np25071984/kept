@@ -53,9 +53,16 @@ ${siteHeader(lang)}
 const cancel = (lang: Language, uid: string) =>
   `<form method="post" action="/oauth/interaction/${escape(uid)}/abort"><button class="secondary" type="submit">${tr(lang, 'Cancel')}</button></form>`
 
+// An error to show: its English text, which is also its key in i18n.ts, and the values for its placeholders.
+export type Problem = string | { text: string; vars: Record<string, string> }
+
 // clientName is null for Kept's own web app, which has nowhere to cancel back to.
 // Error messages arrive in English and are shown in the page's language.
-const problem = (lang: Language, error?: string) => (error ? `<p class="error">${escape(tr(lang, error))}</p>` : '')
+const problem = (lang: Language, error?: Problem) => {
+  if (!error) return ''
+  const text = typeof error === 'string' ? tr(lang, error) : tr(lang, error.text, error.vars)
+  return `<p class="error">${escape(text)}</p>`
+}
 
 // The Turnstile widget for the email form; it shows itself only when Cloudflare wants a click (turnstile.ts).
 const humanCheck = (lang: Language, siteKey: string | null) => (siteKey
@@ -67,7 +74,7 @@ const humanCheckScript = (siteKey: string | null) => (siteKey
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
   : '')
 
-export function emailPage(lang: Language, uid: string, clientName: string | null, error?: string, siteKey: string | null = null): string {
+export function emailPage(lang: Language, uid: string, clientName: string | null, error?: Problem, siteKey: string | null = null): string {
   const intro = clientName
     ? escape(tr(lang, '{client} wants to use Kept as you. Enter the email you use with Kept, or the one you were invited with.', { client: clientName }))
     : escape(tr(lang, "Review and fix what your assistant logged. Enter your email, or the one you were invited with, and we'll send you a code."))

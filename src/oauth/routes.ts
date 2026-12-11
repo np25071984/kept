@@ -4,7 +4,8 @@ import { redirectHost } from '../domain/connections.js'
 import { humanCheckNeeded, validEmail } from '../domain/email.js'
 import type { App } from '../http/app.js'
 import type { Mailer } from '../ledger/households.js'
-import { codePage, consentPage, createPage, emailPage, errorPage, joinPage } from './pages.js'
+import { codePage, consentPage, createPage, emailPage, errorPage, joinPage, type Problem } from './pages.js'
+import { waitPhrase } from '../i18n.js'
 import { languageRoutes, requestLanguage, requestStatedLanguage } from './language.js'
 import { SCOPE, WEB_CLIENT_ID, type OAuth } from './provider.js'
 import { codeSentTo, createWithVerifiedEmail, invitedHousehold, joinWithVerifiedEmail, sendCode, verifiedNewEmail, verifyCode } from './signin.js'
@@ -135,14 +136,15 @@ export function oauthRoutes(app: App, deps: { db: Db; mailer: Mailer; oauth: OAu
       const interaction = await details(request, reply)
       if (!interaction || interaction.uid !== request.params.uid) return expired(reply)
       const email = (request.body?.email ?? '').trim()
-      const refuse = async (error: string, status: number) => html(reply, emailPage(langOf(request), interaction.uid, await emailClient(interaction.params.client_id), error, siteKey), status)
+      const refuse = async (error: Problem, status: number) => html(reply, emailPage(langOf(request), interaction.uid, await emailClient(interaction.params.client_id), error, siteKey), status)
       // The address's shape first, then the human check, which a resend to the same address skips, then the code limits.
       if (!validEmail(email)) return refuse('Enter a valid email.', 400)
       if (deps.humanCheck && humanCheckNeeded(await codeSentTo(deps.db, interaction.uid), email) && !(await deps.humanCheck.verify(request.body?.[TURNSTILE_FIELD] ?? '', request.ip))) {
         return refuse("We couldn't confirm you're a person. Try again.", 400)
       }
       try {
-        if ((await sendCode(deps.db, deps.mailer, interaction.uid, email, request.ip, langOf(request))) === 'limited') return refuse('Too many codes were requested. Try again in an hour.', 429)
+        const sent = await sendCode(deps.db, deps.mailer, interaction.uid, email, request.ip, langOf(request))
+        if (sent !== 'sent') return refuse({ text: 'Too many codes were requested. Try again {when}.', vars: { when: waitPhrase(langOf(request), sent.retryAt.getTime() - Date.now()) } }, 429)
       } catch (error) {
         request.log.error(error, 'sign-in code not sent')
         return refuse("We couldn't send the code just now. Try again in a minute.", 503)

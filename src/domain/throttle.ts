@@ -4,12 +4,19 @@ export const CODES_PER_EMAIL = 5
 export const CODES_PER_IP = 30
 export const CODES_PER_HOUR = 200
 
-// Whether another code may be sent, given when earlier codes went to the same email, from the same IP address, and to
-// anyone. The total cap keeps a flood from many addresses from using up the mail account.
-export function codeAllowed(toEmail: readonly Date[], fromIp: readonly Date[], all: readonly Date[], now: Date): boolean {
+// When another code may be sent, given when earlier codes went to the same email, from the same IP address, and to
+// anyone: null if one may go now, otherwise the moment every exceeded limit drops below its cap. Each limit slides over
+// the last hour, so it frees up when its oldest counted code turns an hour old. The total cap keeps a flood from many
+// addresses from using up the mail account.
+export function nextCodeAt(toEmail: readonly Date[], fromIp: readonly Date[], all: readonly Date[], now: Date): Date | null {
   const since = now.getTime() - CODE_WINDOW_MS
-  const recent = (times: readonly Date[]) => times.filter((t) => t.getTime() > since).length
-  return recent(toEmail) < CODES_PER_EMAIL && recent(fromIp) < CODES_PER_IP && recent(all) < CODES_PER_HOUR
+  // A limit with n codes in the window and room for cap frees up when its (n - cap + 1)th oldest code leaves it.
+  const freeAt = (times: readonly Date[], cap: number) => {
+    const recent = times.map((t) => t.getTime()).filter((t) => t > since).sort((a, b) => a - b)
+    return recent.length < cap ? 0 : recent[recent.length - cap]! + CODE_WINDOW_MS
+  }
+  const at = Math.max(freeAt(toEmail, CODES_PER_EMAIL), freeAt(fromIp, CODES_PER_IP), freeAt(all, CODES_PER_HOUR))
+  return at === 0 ? null : new Date(at)
 }
 
 // A code expires after 10 minutes or 5 tries, right or wrong. A verified email has 15 minutes to join or create a household.
