@@ -12,7 +12,7 @@ const RU: Record<string, string> = {
   Cancel: 'Отмена',
   'Enter a valid email.': 'Введите правильный email.',
   "We couldn't send the code just now. Try again in a minute.": 'Не удалось отправить код. Попробуйте через минуту.',
-  'Too many codes were requested. Try again in an hour.': 'Запрошено слишком много кодов. Попробуйте через час.',
+  'Too many codes were requested. Try again {when}.': 'Запрошено слишком много кодов. Попробуйте {when}.',
   "We couldn't confirm you're a person. Try again.": 'Не удалось подтвердить, что вы человек. Попробуйте ещё раз.',
   'Enter your code': 'Введите код',
   'Check your email': 'Проверьте почту',
@@ -225,4 +225,11 @@ const RU: Record<string, string> = {
 export function tr(lang: Language, text: string, vars?: Record<string, string>): string {
   const base = lang === 'ru' ? (RU[text] ?? text) : text
   return vars ? base.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? `{${k}}`) : base
+}
+
+// "in 5 minutes" or "через 5 минут": when a wait of ms ends, rounded up to a whole minute, or to an hour from 60 minutes.
+export function waitPhrase(lang: Language, ms: number): string {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000))
+  const format = new Intl.RelativeTimeFormat(lang, { numeric: 'always' })
+  return minutes < 60 ? format.format(minutes, 'minute') : format.format(Math.round(minutes / 60), 'hour')
 }

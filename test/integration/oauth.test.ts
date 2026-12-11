@@ -217,7 +217,7 @@ describe('OAuth2 for MCP clients', () => {
     const sent = h.codes.length
     const refused = await browser.form(`/oauth/interaction/${uid}/email`, { email })
     expect(refused.status).toBe(429)
-    expect(await refused.text()).toContain('Too many codes were requested')
+    expect(await refused.text()).toContain('Too many codes were requested. Try again in ')
     expect(h.codes.length).toBe(sent)
   })
 
