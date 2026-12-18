@@ -77,12 +77,11 @@ function ConnectAssistant() {
           </ol>
         </>
       )}
-      {tab === 'gemini' && (
-        <>
-          <p className="small"><strong>{t('Personal Google accounts in the US, 18 and over.')}</strong> {t('Keep Activity has to be on. Gemini also asks for a client ID and secret, made here.')}</p>
-          <GeminiClient />
-        </>
-      )}
+      {/* Hidden, not unmounted, so a new client's secret survives a look at another tab. */}
+      <div hidden={tab !== 'gemini'}>
+        <p className="small"><strong>{t('Personal Google accounts in the US, 18 and over.')}</strong> {t('Keep Activity has to be on. Gemini also asks for a client ID and secret, made here.')}</p>
+        <GeminiClient />
+      </div>
       {tab === 'other' && (
         <>
           <p className="small">{t('Any assistant that lets you add a custom connector (a remote MCP server) with sign-in, such as Grok or Perplexity on paid plans.')}</p>
