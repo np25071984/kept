@@ -7,7 +7,6 @@ import { formatMoney } from '../lib/money.js'
 import { categoryBars, comparisons, merchantBars, monthlyAverage, NOBODY, drawnBars, NO_MERCHANT, OTHER, peopleBars, previousRange, purchasesFor, topLevelTotal, trend, type Bar, type Row } from '../lib/reports.js'
 import { useLoad, useSession } from '../session.js'
 import { CHART_HEIGHT, LABEL_Y, monthChartLayout, NARROW_CHART_WIDTH } from '../../../src/domain/monthChart.js'
-import { SAMPLE_CURRENCY, sampleDay, sampleMonths } from '../../../src/domain/sampleMonths.js'
 import { t } from '../i18n.js'
 
 type Scope = 'me' | 'household'
@@ -86,7 +85,7 @@ export function ReportsPage({ scope, tab }: { scope: Scope; tab: Tab }) {
     <div className="page-head"><h1>{t(scope === 'me' ? 'Reports · Mine' : 'Reports · Household')}</h1></div>
     <p className="muted small">{t(scope === 'me' ? 'Only your purchases, private ones included.' : 'Everyone\'s purchases except private ones. Never broken down by member.')}</p>
   </>
-  if (compare === null) return <>{head}<NothingYet scope={scope} today={today} connect={needsAssistant} /></>
+  if (compare === null) return <>{head}<NothingYet scope={scope} connect={needsAssistant} /></>
 
   return (
     <>
@@ -184,31 +183,14 @@ function MonthChange({ money, soFar, before, range, average }: { money: (n: numb
   return parts.length ? <div className="small muted">{parts.join(' · ')}</div> : null
 }
 
-// Before anything is logged in scope: how to start, and the sample household's chart the landing page draws.
-function NothingYet({ scope, today, connect }: { scope: Scope; today: string; connect: boolean }) {
-  const day = sampleDay(today)
-  const { months, average, soFar, before } = sampleMonths(day)
-  const money = (n: number) => formatMoney(n, SAMPLE_CURRENCY)
+// Before anything is logged in scope: no trend or breakdown, only how to start.
+function NothingYet({ scope, connect }: { scope: Scope; connect: boolean }) {
   return (
-    <>
-      <div className="connect-card">
-        <h2>{t(scope === 'me' ? 'Nothing logged yet' : 'Nothing logged in the household yet')}</h2>
-        <p className="muted">{t('Tell your assistant what you spent, and Reports shows your spending month by month and breaks it down by category, people & things and merchant, as in this sample.')}</p>
-        {connect && <Link className="button primary" to="/settings/assistants">{t('Connect an assistant')}</Link>}
-      </div>
-      <section className="section">
-        <div className="card-section">
-          <div className="section-head" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <h3>{t('Per month')} <span className="tag">{t('Sample')}</span></h3>
-            <div style={{ textAlign: 'right' }}>
-              <div><span className="small muted">{t('{month} so far', { month: monthName(day.slice(0, 7), 'long') })}</span> <strong className="num big">{money(soFar)}</strong></div>
-              <MonthChange money={money} soFar={soFar} before={before} range={previousRange(`${day.slice(0, 7)}-01`, day)} average={average} />
-            </div>
-          </div>
-          <MonthChart currency={SAMPLE_CURRENCY} months={months} average={average} money={money} />
-        </div>
-      </section>
-    </>
+    <div className="connect-card">
+      <h2>{t('Nothing logged yet')}</h2>
+      <p className="muted">{t(scope === 'me' ? 'Your reports show up here once you log your first purchase.' : 'The household\'s reports show up here once someone logs a purchase that isn\'t private.')}</p>
+      {connect && <Link className="button primary" to="/settings/assistants">{t('Connect an assistant')}</Link>}
+    </div>
   )
 }
 

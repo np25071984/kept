@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { LANDING_CSP, landingPage, linkToCode } from '../../src/http/landing.js'
-import { landingChart } from '../../src/http/landingChart.js'
-import { sampleDay, sampleMonths } from '../../src/domain/sampleMonths.js'
+import { landingChart, sampleDay, sampleMonths } from '../../src/http/landingChart.js'
 import { chatData, conversations } from '../../src/http/landingChat.js'
 
 const ORIGIN = 'https://kept-ledger.com'
