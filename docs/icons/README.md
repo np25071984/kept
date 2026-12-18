@@ -4,11 +4,8 @@
 
 `icon-large.svg` redraws the same coin on a 512 grid with the detail the master leaves out (shading, a milled rim, engraved lines, a shadow), for the documents and anywhere the icon is shown at 128px or more. Change the design in both files.
 
-`og-card.html` draws the 1200×630 preview card that chat apps and social sites show for a link to the landing page, with the landing page's headline and first example chat; `#en` or `#ru` picks the language. Render `web/public/og-card.png` and `og-card-ru.png` from it with headless Chrome and Noto Sans installed:
+`og-card.html` draws the 1200×630 preview card that chat apps and social sites show for a link to the landing page, with the landing page's English headline and first example chat. Render `web/public/og-card.png` from it with headless Chrome and Noto Sans installed:
 ```sh
-for lang in en ru; do
-  out=web/public/og-card$([ $lang = ru ] && echo -ru).png
-  google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot=$out "file://$PWD/docs/icons/og-card.html#$lang"
-done
+google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot=web/public/og-card.png "file://$PWD/docs/icons/og-card.html"
 ```
-When the headline or the chat changes in `src/i18n.ts`, change the card's text to match and render both again.
+When the headline or the chat changes, change the card's text to match and render it again.

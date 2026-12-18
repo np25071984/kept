@@ -81,6 +81,16 @@ footer .github { display: inline-flex; }
 `
 
 
+// The card a chat app shows for a shared link. Always English: preview bots send no language and cache one card per URL.
+const preview = (origin: string) => `<meta property="og:title" content="Kept: household expense tracker for ChatGPT, Claude and Gemini">
+<meta property="og:description" content="Track household expenses by chatting with ChatGPT, Claude or Gemini. Kept files each purchase and shows where the money goes. No forms, no bank logins.">
+<meta property="og:image" content="${origin}/app/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chat in which the assistant logs a $60 purchase at Target once the user confirms it">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ru_RU">`
+
 // `today` is the server's date (UTC): the chart's sample ends in the current month.
 // `origin` is the public address, for the canonical link and the preview card that chat apps show for a shared link.
 export function landingPage(lang: Language, origin: string, today = new Date().toISOString().slice(0, 10)): string {
@@ -98,13 +108,7 @@ export function landingPage(lang: Language, origin: string, today = new Date().t
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kept">
 <meta property="og:url" content="${origin}/">
-<meta property="og:title" content="${t('Kept: household expense tracker for ChatGPT, Claude and Gemini')}">
-<meta property="og:description" content="${t('Track household expenses by chatting with ChatGPT, Claude or Gemini. Kept files each purchase and shows where the money goes. No forms, no bank logins.')}">
-<meta property="og:image" content="${origin}/app/${lang === 'ru' ? 'og-card-ru.png' : 'og-card.png'}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${t('A chat in which the assistant logs a $60 purchase at Target once the user confirms it')}">
-<meta property="og:locale" content="${lang === 'ru' ? 'ru_RU' : 'en_US'}">
+${preview(origin)}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/app/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">

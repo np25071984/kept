@@ -8,7 +8,6 @@ Allow: /app/site.css
 Allow: /app/icon.svg
 Allow: /app/apple-touch-icon.png
 Allow: /app/og-card.png
-Allow: /app/og-card-ru.png
 Disallow: /app/
 Disallow: /oauth/
 Disallow: /api/

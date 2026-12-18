@@ -22,42 +22,17 @@ p { font-size: 24px; line-height: 1.35; color: #6b6b66; margin: 0; }
 <body>
 <div class="copy">
   <div class="brand"><img src="icon.svg" alt="">Kept</div>
-  <h1 id="head"></h1>
-  <p id="sub"></p>
+  <h1>Tell your assistant what you spent. <span>Kept keeps the books.</span></h1>
+  <p>Household expense tracker for ChatGPT, Claude and Gemini</p>
 </div>
-<div class="chat" id="chat"></div>
-<script>
-// Open as og-card.html#en or #ru. Text matches the landing page's hero and first example chat (src/i18n.ts).
-const text = {
-  en: {
-    head: 'Tell your assistant what you spent. <span>Kept keeps the books.</span>',
-    sub: 'Household expense tracker for ChatGPT, Claude and Gemini',
-    chat: [
-      ['user', 'I just spent $60 at Target. $11 on bath curtains, $22 sneakers for Zoe, the rest is groceries'],
-      ['ai', 'Log $60 at Target, today?\nClothing $22 for Zoe\nHome $11, bath curtains\nGroceries $27'],
-      ['user', 'Yes'],
-      ['ai', 'Logged $60.00 at Target.'],
-    ],
-  },
-  ru: {
-    head: 'Расскажите ассистенту, что потратили. <span>Kept ведёт учёт.</span>',
-    sub: 'Учёт расходов семьи в ChatGPT, Claude и Gemini',
-    chat: [
-      ['user', 'Только что потратила 60 $ в Target. 11 $ на шторку для ванной, 22 $ кроссовки Зое, остальное продукты'],
-      ['ai', 'Записать 60 $ в Target, сегодня?\nОдежда 22 $ для Зои\nДом 11 $, шторка для ванной\nПродукты 27 $'],
-      ['user', 'Да'],
-      ['ai', 'Записал 60,00 $ в Target.'],
-    ],
-  },
-}[location.hash.slice(1) || 'en']
-document.getElementById('head').innerHTML = text.head
-document.getElementById('sub').textContent = text.sub
-for (const [who, line] of text.chat) {
-  const div = document.createElement('div')
-  div.className = `bubble ${who}`
-  div.textContent = line
-  document.getElementById('chat').append(div)
-}
-</script>
+<div class="chat">
+  <div class="bubble user">I just spent $60 at Target. $11 on bath curtains, $22 sneakers for Zoe, the rest is groceries</div>
+  <div class="bubble ai">Log $60 at Target, today?
+Clothing $22 for Zoe
+Home $11, bath curtains
+Groceries $27</div>
+  <div class="bubble user">Yes</div>
+  <div class="bubble ai">Logged $60.00 at Target.</div>
+</div>
 </body>
 </html>
