@@ -49,7 +49,7 @@ section { margin-bottom: 28px; }
 .points { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; }
 .points li { display: flex; gap: 10px; align-items: flex-start; }
 .points svg { flex-shrink: 0; margin-top: 3px; color: var(--accent); }
-.start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 24px; }
+.start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 32px; }
 .start a.primary { padding: 10px 20px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-weight: 600; text-decoration: none; }
 .hero h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: center; padding: 24px 0 8px; }
