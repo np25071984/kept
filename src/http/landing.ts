@@ -100,9 +100,12 @@ export function landingPage(lang: Language, origin: string, today = new Date().t
 <meta property="og:url" content="${origin}/">
 <meta property="og:title" content="${t('Kept: household expense tracker for ChatGPT, Claude and Gemini')}">
 <meta property="og:description" content="${t('Track household expenses by chatting with ChatGPT, Claude or Gemini. Kept files each purchase and shows where the money goes. No forms, no bank logins.')}">
-<meta property="og:image" content="${origin}/app/icon-512.png">
+<meta property="og:image" content="${origin}/app/${lang === 'ru' ? 'og-card-ru.png' : 'og-card.png'}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${t('A chat in which the assistant logs a $60 purchase at Target once the user confirms it')}">
 <meta property="og:locale" content="${lang === 'ru' ? 'ru_RU' : 'en_US'}">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/app/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
 <link rel="stylesheet" href="/app/site.css">

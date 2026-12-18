@@ -103,6 +103,7 @@ const RU: Record<string, string> = {
   'Turn summaries off in Settings → Profile instead.': 'Отключите сводки в разделе «Настройки → Профиль».',
   // The landing page
   "Kept: household expense tracker for ChatGPT, Claude and Gemini": 'Kept: учёт расходов семьи в ChatGPT, Claude и Gemini',
+  'A chat in which the assistant logs a $60 purchase at Target once the user confirms it': 'Чат, в котором ассистент записывает покупку на 60 $ в Target, когда пользователь её подтверждает',
   "Track household expenses by chatting with ChatGPT, Claude or Gemini. Kept files each purchase and shows where the money goes. No forms, no bank logins.": 'Ведите расходы семьи в чате с ChatGPT, Claude или Gemini. Kept записывает каждую покупку и показывает, куда уходят деньги. Без форм и без доступа к банку.',
   "Kept is a household expense tracker that lives in the AI you already use: it knows what to ask, how to file it, and what to remember.": 'Kept — учёт расходов семьи внутри ИИ, которым вы уже пользуетесь: он знает, что спросить, куда записать и что запомнить.',
   'How it works': 'Как это работает',
