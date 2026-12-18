@@ -32,7 +32,7 @@ function Copyable({ value, label }: { value: string; label: string }) {
 const CLAUDE_CONNECTORS = 'https://claude.ai/customize/connectors'
 const CHATGPT_PLUGINS = 'https://chatgpt.com/plugins'
 const GEMINI = 'https://gemini.google.com/'
-// Each assistant's own guide, for when a label on its settings page has changed since these steps were written.
+// Each assistant's own documentation on adding a custom connector.
 const CLAUDE_GUIDE = 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp'
 const CHATGPT_GUIDE = 'https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors'
 const GEMINI_GUIDE = 'https://support.google.com/gemini/answer/17209137'
@@ -46,7 +46,7 @@ function Linked({ text, href }: { text: string; href: string }) {
 }
 
 function Guide({ name, href }: { name: string; href: string }) {
-  return <p className="muted small"><Linked text={t('If a label has changed, follow [{name}\'s own guide].', { name })} href={href} /></p>
+  return <p className="small connect-guide"><a href={href} target="_blank" rel="noreferrer">{t('Official {name} documentation', { name })}</a></p>
 }
 
 // One tab per assistant, picked in the address, so a link can open ChatGPT's steps. Plans and places follow VISION.md §4.B.

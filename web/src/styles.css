@@ -113,6 +113,7 @@ code { font-size: 13px; }
 .segmented.subtabs { margin: -8px 0 20px; }
 .segmented.subtabs a { font-size: 13px; padding: 4px 10px; }
 .segmented.connect-tabs { margin: 12px 0; }
+.connect-guide { margin-top: 16px; }
 @media (max-width: 560px) { .segmented { display: flex; overflow-x: auto; } }
 .icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .icon-btn:hover { background: var(--bg); color: var(--fg); }
