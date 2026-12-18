@@ -129,6 +129,8 @@ const RU: Record<string, string> = {
   'Your data': 'Ваши данные',
   Assistants: 'Ассистенты',
   'Tell your assistant what you spent. Kept keeps the books.': 'Расскажите ассистенту, что потратили. Kept ведёт учёт.',
+  'Get started': 'Начать',
+  'Free. Sign in with your email, and Kept sets up your household.': 'Бесплатно. Войдите по email, и Kept создаст вашу семью.',
   'Your assistant': 'Ваш ассистент',
   'with Kept': 'с Kept',
   Today: 'Сегодня',

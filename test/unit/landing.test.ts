@@ -34,6 +34,12 @@ describe('landing page', () => {
     expect(ru).toContain('<h3>Ассистент всегда всё делает правильно?</h3>')
   })
 
+  it('leads from the hero to sign-in, which makes the account', () => {
+    expect(landingPage('en', ORIGIN)).toContain('<a class="primary" href="/app/">Get started</a>')
+    expect(landingPage('ru', ORIGIN)).toContain('<a class="primary" href="/app/">Начать</a>')
+    expect(landingPage('ru', ORIGIN)).toContain('Бесплатно. Войдите по email')
+  })
+
   it('shows how to connect ChatGPT, with this server\'s address', () => {
     const en = landingPage('en', 'https://ledger.example.org')
     expect(en).toContain('<h3>How do I connect Kept to ChatGPT?</h3>')

@@ -49,6 +49,8 @@ section { margin-bottom: 28px; }
 .points { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; }
 .points li { display: flex; gap: 10px; align-items: flex-start; }
 .points svg { flex-shrink: 0; margin-top: 3px; color: var(--accent); }
+.start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 24px; }
+.start a.primary { padding: 10px 20px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-weight: 600; text-decoration: none; }
 .hero h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: center; padding: 24px 0 8px; }
 @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
@@ -134,6 +136,7 @@ ${siteHeader(lang, {
         ['No bookkeeping chores.', 'Your assistant handles the routine, so you can get on with your day.'],
       ].map(([head, line]) => `<li>${CHECK}<span><strong>${t(head!)}</strong> ${t(line!)}</span></li>`).join('')}
     </ul>
+    <div class="start"><a class="primary" href="/app/">${t('Get started')}</a><span class="small muted">${t('Free. Sign in with your email, and Kept sets up your household.')}</span></div>
   </div>
   <div class="demo">
     <div class="phone">
