@@ -32,6 +32,10 @@ function Copyable({ value, label }: { value: string; label: string }) {
 const CLAUDE_CONNECTORS = 'https://claude.ai/customize/connectors'
 const CHATGPT_PLUGINS = 'https://chatgpt.com/plugins'
 const GEMINI = 'https://gemini.google.com/'
+// Each assistant's own guide, for when a label on its settings page has changed since these steps were written.
+const CLAUDE_GUIDE = 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp'
+const CHATGPT_GUIDE = 'https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors'
+const GEMINI_GUIDE = 'https://support.google.com/gemini/answer/17209137'
 
 const TAB_LABELS: Record<AssistantTab, string> = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', other: 'Others' }
 
@@ -39,6 +43,10 @@ const TAB_LABELS: Record<AssistantTab, string> = { claude: 'Claude', chatgpt: 'C
 function Linked({ text, href }: { text: string; href: string }) {
   const [before, link, after] = text.split(/\[|\]/)
   return <>{before}<a href={href} target="_blank" rel="noreferrer">{link}</a>{after}</>
+}
+
+function Guide({ name, href }: { name: string; href: string }) {
+  return <p className="muted small"><Linked text={t('If a label has changed, follow [{name}\'s own guide].', { name })} href={href} /></p>
 }
 
 // One tab per assistant, picked in the address, so a link can open ChatGPT's steps. Plans and places follow VISION.md §4.B.
@@ -63,6 +71,7 @@ function ConnectAssistant() {
             <li>{t('Paste the address above, click "Continue", then "Add".')}</li>
             <li>{t('Click "Connect" and sign in to Kept with your email.')}</li>
           </ol>
+          <Guide name="Claude" href={CLAUDE_GUIDE} />
         </>
       )}
       {tab === 'chatgpt' && (
@@ -75,12 +84,14 @@ function ConnectAssistant() {
             <li>{t('Tick "I understand and want to continue", click "Create as a plugin", then install it.')}</li>
             <li>{t('Sign in to Kept with your email when asked.')}</li>
           </ol>
+          <Guide name="ChatGPT" href={CHATGPT_GUIDE} />
         </>
       )}
       {/* Hidden, not unmounted, so a new client's secret survives a look at another tab. */}
       <div hidden={tab !== 'gemini'}>
         <p className="small"><strong>{t('Personal Google accounts in the US, 18 and over.')}</strong> {t('Keep Activity has to be on. Gemini also asks for a client ID and secret, made here.')}</p>
         <GeminiClient />
+        <Guide name="Gemini" href={GEMINI_GUIDE} />
       </div>
       {tab === 'other' && (
         <>

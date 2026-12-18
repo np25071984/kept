@@ -347,6 +347,7 @@ export const ru: Record<string, string> = {
   'Name it Kept, paste the address above as the Server URL and choose OAuth.': 'Назовите его Kept, вставьте адрес выше в Server URL и выберите OAuth.',
   'Tick "I understand and want to continue", click "Create as a plugin", then install it.': 'Отметьте «I understand and want to continue», нажмите «Create as a plugin», затем установите его.',
   'Sign in to Kept with your email when asked.': 'Когда попросят, войдите в Kept по email.',
+  "If a label has changed, follow [{name}'s own guide].": 'Если надпись изменилась, следуйте [руководству {name}].',
   'Personal Google accounts in the US, 18 and over.': 'Личные аккаунты Google в США, от 18 лет.',
   'Keep Activity has to be on. Gemini also asks for a client ID and secret, made here.': 'Должна быть включена Keep Activity. Gemini также просит ID клиента и секрет: они создаются здесь.',
   'Open [Gemini], then Settings → Connected Apps. Click "+ Custom" and enter the address above.': 'Откройте [Gemini], затем Settings → Connected Apps. Нажмите «+ Custom» и введите адрес выше.',
