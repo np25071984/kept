@@ -1,6 +1,8 @@
 import { locale } from '../i18n.js'
 import { useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api.js'
+import { ASSISTANT_TABS, assistantTab, type AssistantTab } from '../lib/assistants.js'
 import type { ApiKey, Connection } from '../lib/types.js'
 import { useAction, useLoad } from '../session.js'
 import { t } from '../i18n.js'
@@ -27,22 +29,86 @@ function Copyable({ value, label }: { value: string; label: string }) {
   )
 }
 
+const CLAUDE_CONNECTORS = 'https://claude.ai/customize/connectors'
+const CHATGPT_PLUGINS = 'https://chatgpt.com/plugins'
+const GEMINI = 'https://gemini.google.com/'
+// Each assistant's own documentation on adding a custom connector.
+const CLAUDE_GUIDE = 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp'
+const CHATGPT_GUIDE = 'https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors'
+const GEMINI_GUIDE = 'https://support.google.com/gemini/answer/17209137'
+
+const TAB_LABELS: Record<AssistantTab, string> = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', other: 'Others' }
+
+// A step whose [bracketed] words link to the assistant's settings, in a new tab.
+function Linked({ text, href }: { text: string; href: string }) {
+  const [before, link, after] = text.split(/\[|\]/)
+  return <>{before}<a href={href} target="_blank" rel="noreferrer">{link}</a>{after}</>
+}
+
+function Guide({ name, href }: { name: string; href: string }) {
+  return <p className="small connect-guide"><a href={href} target="_blank" rel="noreferrer">{t('Official {name} documentation', { name })}</a></p>
+}
+
+// One tab per assistant, picked in the address, so a link can open ChatGPT's steps. Plans and places follow VISION.md §4.B.
 function ConnectAssistant() {
   const mcpUrl = `${location.origin}/mcp`
+  const [params] = useSearchParams()
+  const tab = assistantTab(params.get('assistant'))
   return (
     <section className="section">
       <h2>{t('Connect an assistant')}</h2>
-      <p>{t('Add Kept as a custom connector or app in your assistant\'s settings on the web, with this address, then sign in with your email:')}</p>
+      <p>{t('Add Kept once in your assistant\'s settings on the web, with this address, then sign in with your email.')}</p>
       <Copyable value={mcpUrl} label="Kept's MCP address" />
-      <p className="muted small">{t('Claude and ChatGPT need only the address. Gemini also asks for a client ID and secret: create them below.')}</p>
-      <GeminiClient />
+      <nav className="segmented subtabs connect-tabs" aria-label={t('Assistant')}>
+        {ASSISTANT_TABS.map((id) => <Link key={id} to={`?assistant=${id}`} replace className={id === tab ? 'active' : undefined} aria-current={id === tab ? 'page' : undefined}>{t(TAB_LABELS[id])}</Link>)}
+      </nav>
+      {tab === 'claude' && (
+        <>
+          <p className="small"><strong>{t('Every Claude plan.')}</strong> {t('The free plan allows one custom connector.')}</p>
+          <ol className="steps">
+            <li><Linked text={t('Open [Connectors in Claude].')} href={CLAUDE_CONNECTORS} /></li>
+            <li>{t('Click "+ Add", then "Add custom connector".')}</li>
+            <li>{t('Paste the address above, click "Continue", then "Add".')}</li>
+            <li>{t('Click "Connect" and sign in to Kept with your email.')}</li>
+          </ol>
+          <Guide name="Claude" href={CLAUDE_GUIDE} />
+        </>
+      )}
+      {tab === 'chatgpt' && (
+        <>
+          <p className="small"><strong>{t('ChatGPT Business, Enterprise and Edu plans only.')}</strong> {t('Free, Plus and Pro can\'t add custom connectors, so pick another assistant. On Business, only an admin or owner adds it.')}</p>
+          <ol className="steps">
+            <li><Linked text={t('Open [Plugins in ChatGPT].')} href={CHATGPT_PLUGINS} /></li>
+            <li>{t('Click "+", then "Add custom MCP server".')}</li>
+            <li>{t('Name it Kept, paste the address above as the Server URL and choose OAuth.')}</li>
+            <li>{t('Tick "I understand and want to continue", click "Create as a plugin", then install it.')}</li>
+            <li>{t('Sign in to Kept with your email when asked.')}</li>
+          </ol>
+          <Guide name="ChatGPT" href={CHATGPT_GUIDE} />
+        </>
+      )}
+      {/* Hidden, not unmounted, so a new client's secret survives a look at another tab. */}
+      <div hidden={tab !== 'gemini'}>
+        <p className="small"><strong>{t('Personal Google accounts in the US, 18 and over.')}</strong> {t('Keep Activity has to be on. Gemini also asks for a client ID and secret, made here.')}</p>
+        <GeminiClient />
+        <Guide name="Gemini" href={GEMINI_GUIDE} />
+      </div>
+      {tab === 'other' && (
+        <>
+          <p className="small">{t('Any assistant that lets you add a custom connector (a remote MCP server) with sign-in, such as Grok or Perplexity on paid plans.')}</p>
+          <ol className="steps">
+            <li>{t('Open its connector settings on the web and add a custom connector.')}</li>
+            <li>{t('Paste the address above and sign in to Kept with your email.')}</li>
+          </ol>
+          <p className="muted small">{t('An assistant or script that takes a header instead of signing in uses an API key, below.')}</p>
+        </>
+      )}
     </section>
   )
 }
 
 // Gemini's redirect URI contains the Google account, so every member creates their own client (IMPLEMENTATION.md §5.4).
 function GeminiClient() {
-  const [open, setOpen] = useState(false)
   const [redirect, setRedirect] = useState('')
   const [created, setCreated] = useState<{ client_id: string; client_secret: string } | null>(null)
   const { busy, error, act } = useAction()
@@ -50,7 +116,6 @@ function GeminiClient() {
     event.preventDefault()
     void act(async () => setCreated(await api.createClient('Gemini', redirect.trim())))
   }
-  if (!open) return <button onClick={() => setOpen(true)}>{t('Set up Gemini')}</button>
   if (created) {
     return (
       <div className="panel">
@@ -58,14 +123,14 @@ function GeminiClient() {
         <label>{t('Client ID')}<Copyable value={created.client_id} label={t('Client ID')} /></label>
         <label>{t('Client secret')}<Copyable value={created.client_secret} label={t('Client secret')} /></label>
         <p className="muted small">{t('When you log, say "in Kept", like "log $50 at Target in Kept". Otherwise Gemini may use its own ledger, and nothing reaches Kept.')}</p>
-        <button onClick={() => { setOpen(false); setCreated(null); setRedirect('') }}>{t('Done')}</button>
+        <button onClick={() => { setCreated(null); setRedirect('') }}>{t('Done')}</button>
       </div>
     )
   }
   return (
-    <form className="panel editor" onSubmit={submit}>
+    <form className="editor" onSubmit={submit}>
       <ol className="steps">
-        <li>{t('In Gemini on the web, open the connected apps settings, click "+ Custom", and enter the address above.')}</li>
+        <li><Linked text={t('Open [Gemini], then Settings → Connected Apps. Click "+ Custom" and enter the address above.')} href={GEMINI} /></li>
         <li>{t('Open Additional settings and click "Copy redirect URI".')}</li>
         <li>{t('Paste it here.')}</li>
       </ol>
@@ -73,7 +138,6 @@ function GeminiClient() {
       {error && <p className="error">{error}</p>}
       <div className="row tight">
         <button type="submit" className="primary" disabled={busy || !redirect.trim()}>{t('Create client ID and secret')}</button>
-        <button type="button" onClick={() => setOpen(false)}>{t('Cancel')}</button>
       </div>
     </form>
   )

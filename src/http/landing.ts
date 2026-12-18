@@ -21,7 +21,7 @@ export const linkToCode = (escaped: string) => escaped.replace(/\[([^\]]+)\]/g, 
 // Questions people search for, answered in a line or two. [Words] link to the code.
 const FAQ: [string, string][] = [
   ["Can ChatGPT track my expenses?", "On its own, it forgets last week's purchases and files the same store differently each time. With Kept connected, it logs each purchase to your household's ledger once you confirm it, and answers questions like “How much on groceries this month?”"],
-  ["How do I connect Kept to ChatGPT?", "On chatgpt.com, open Settings, turn on Developer Mode (mostly on paid plans) and add Kept as a custom connector or app with the address {mcp}, then sign in to Kept with your email. Claude, Gemini and other assistants take the same address in their connector settings."],
+  ["How do I connect Kept to ChatGPT?", "On a ChatGPT Business, Enterprise or Edu plan, open Plugins on chatgpt.com, add a custom MCP server with the address {mcp} and OAuth, then sign in to Kept with your email. Free, Plus and Pro can't add one. Claude, Gemini and other assistants take the same address in their connector settings."],
   ["Will my assistant always get it right?", "Not always. Kept tells every assistant to confirm a purchase before saving it, but how closely it follows those rules depends on the assistant, its model and its effort level, so choose a stronger model or a higher effort level if you can. Say “in Kept” when you log (“log $50 at Target in Kept”)."],
   ["Can my partner and I track spending together?", "Yes. Each of you signs in with your own email and uses your own assistant. You share categories and household totals; each person's purchases stay theirs, and private ones stay out of the totals."],
   ["How much does it cost?", "Kept is free and [open source]. Some assistants need a paid plan to add it."],
@@ -174,7 +174,7 @@ ${siteHeader(lang, {
 </section>
 <section id="assistants">
   <h2>${t('Track expenses in ChatGPT, Claude, Gemini and others')}</h2>
-  <p class="muted" style="margin:0">${t('Kept works with any assistant that lets you add a custom connector (a remote MCP server). Add Kept once in its settings on the web and keep chatting as usual; ChatGPT needs Developer Mode, mostly on paid plans. Use more than one, or switch any time: your history and notes stay in Kept. Once you sign in, Kept shows how to connect your assistant.')}</p>
+  <p class="muted" style="margin:0">${t('Kept works with any assistant that lets you add a custom connector (a remote MCP server). Add Kept once in its settings on the web and keep chatting as usual; in ChatGPT that takes a Business, Enterprise or Edu plan. Use more than one, or switch any time: your history and notes stay in Kept. Once you sign in, Kept shows how to connect your assistant.')}</p>
 </section>
 <section id="faq">
   <h2>${t('Questions')}</h2>
