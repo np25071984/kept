@@ -37,8 +37,8 @@ describe('landing page', () => {
   it('shows how to connect ChatGPT, with this server\'s address', () => {
     const en = landingPage('en', 'https://ledger.example.org')
     expect(en).toContain('<h3>How do I connect Kept to ChatGPT?</h3>')
-    expect(en).toContain('with the address https://ledger.example.org/mcp,')
-    expect(landingPage('ru', ORIGIN)).toContain('с адресом https://kept-ledger.com/mcp,')
+    expect(en).toContain('with the address https://ledger.example.org/mcp and OAuth')
+    expect(landingPage('ru', ORIGIN)).toContain('с адресом https://kept-ledger.com/mcp и OAuth')
     expect(en).not.toContain('{mcp}')
   })
 
