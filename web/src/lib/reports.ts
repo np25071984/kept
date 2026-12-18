@@ -23,6 +23,15 @@ export function monthlyAverage(months: { amount: number }[]): number | null {
   return past.length ? past.reduce((s, m) => s + m.amount, 0) / past.length : null
 }
 
+interface Range { from: string; to: string }
+
+// Which comparisons with the previous period Reports shows: the month so far's and the breakdown's. Each needs the previous
+// range to end on or after the first purchase in scope. null before anything is logged, when Reports shows a sample instead.
+export function comparisons(first: string | null, previous: { month: Range; period: Range }): { month: boolean; period: boolean } | null {
+  if (first == null) return null
+  return { month: previous.month.to >= first, period: previous.period.to >= first }
+}
+
 export const topLevelTotal = (rows: Row[]) => rows.filter((r) => !r.key.includes('/')).reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100
 
 export interface Bar { key: string; label: string; amount: number; prev: number; sub: boolean }

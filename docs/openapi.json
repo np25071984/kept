@@ -5757,6 +5757,11 @@
                     "currency": {
                       "type": "string"
                     },
+                    "first_date": {
+                      "nullable": true,
+                      "description": "The date of the first purchase in scope, whatever the period; null when there is none.",
+                      "type": "string"
+                    },
                     "totals": {
                       "type": "array",
                       "items": {
@@ -5820,6 +5825,7 @@
                     "group_by",
                     "period",
                     "currency",
+                    "first_date",
                     "totals",
                     "watched"
                   ],

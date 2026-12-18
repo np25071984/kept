@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NO_FILTERS } from '../../web/src/lib/filters.js'
-import { categoryBars, coverageNote, drawnBars, merchantBars, monthlyAverage, NO_MERCHANT, NOBODY, OTHER, peopleBars, previousRange, purchasesFor, trend, type Bar } from '../../web/src/lib/reports.js'
+import { categoryBars, comparisons, coverageNote, drawnBars, merchantBars, monthlyAverage, NO_MERCHANT, NOBODY, OTHER, peopleBars, previousRange, purchasesFor, trend, type Bar } from '../../web/src/lib/reports.js'
 
 describe('reports', () => {
   it('opens My purchases behind a bar for the same period', () => {
@@ -51,6 +51,21 @@ describe('reports', () => {
 
   it('draws nothing that had no spending in either period', () => {
     expect(drawnBars([{ key: 'Kia', label: 'Kia', amount: 0, prev: 0, sub: false }])).toEqual([])
+  })
+})
+
+describe('comparisons', () => {
+  const previous = { month: { from: '2026-11-01', to: '2026-11-18' }, period: { from: '2026-10-01', to: '2026-11-30' } }
+
+  it('shows the sample instead before anything is logged', () => {
+    expect(comparisons(null, previous)).toBeNull()
+  })
+
+  it('compares with a previous period that ends on or after the first purchase', () => {
+    expect(comparisons('2026-12-18', previous)).toEqual({ month: false, period: false })
+    expect(comparisons('2026-11-25', previous)).toEqual({ month: false, period: true })
+    expect(comparisons('2026-11-18', previous)).toEqual({ month: true, period: true })
+    expect(comparisons('2025-03-02', previous)).toEqual({ month: true, period: true })
   })
 })
 

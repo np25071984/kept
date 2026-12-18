@@ -130,6 +130,15 @@ describe('two members of one household', () => {
     expect(JSON.stringify(household.body)).not.toContain('Alex')
   })
 
+  it('dates the first purchase in scope, private ones only in the owner\'s', async () => {
+    const old = await alex.post('/api/v1/transactions', { date: '2020-01-05', amount: 9, merchant: 'Sephora', category: 'Other', private: true })
+    const first = async (who: typeof sam, scope: string) => (await who.get(`/api/v1/expenses/summary?from=2026-10-01&to=2026-10-31&scope=${scope}`)).body.first_date
+    expect(await first(alex, 'me')).toBe('2020-01-05')
+    expect(await first(alex, 'household')).not.toBe('2020-01-05')
+    expect(await first(sam, 'me')).not.toBe('2020-01-05')
+    await alex.delete(`/api/v1/transactions/${old.body.transaction.id}`)
+  })
+
   it('lets each member rename themselves and only an owner rename the household', async () => {
     const renamed = await alex.patch('/api/v1/me', { name: 'Alexandra' })
     expect(renamed.body.you.name).toBe('Alexandra')
