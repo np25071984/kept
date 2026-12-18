@@ -49,8 +49,6 @@ export function ReportsPage({ scope, tab }: { scope: Scope; tab: Tab }) {
     api.summary({ scope, group_by: 'category', ...prev }),
   ]), [scope, groupBy, from, to])
   const caps = useLoad(() => (scope === 'me' ? api.caps() : Promise.resolve([])), [scope])
-  // Until the trend loads, no comparison: it says when the first purchase was.
-  const compare = trendData.data ? comparisons(trendData.data.first_date, { month: monthBefore, period: prev }) : { month: false, period: false }
 
   const months = trendData.data ? trend(trendData.data.totals, today) : []
   const average = monthlyAverage(months)
@@ -85,6 +83,9 @@ export function ReportsPage({ scope, tab }: { scope: Scope; tab: Tab }) {
     <div className="page-head"><h1>{t(scope === 'me' ? 'Reports · Mine' : 'Reports · Household')}</h1></div>
     <p className="muted small">{t(scope === 'me' ? 'Only your purchases, private ones included.' : 'Everyone\'s purchases except private ones. Never broken down by member.')}</p>
   </>
+  // The trend says when the first purchase was, which decides what the page shows: nothing more until it loads.
+  if (!trendData.data) return <>{head}{trendData.error ? <p className="error">{trendData.error}</p> : <p className="muted">{t('Loading…')}</p>}</>
+  const compare = comparisons(trendData.data.first_date, { month: monthBefore, period: prev })
   if (compare === null) return <>{head}<NothingYet scope={scope} connect={needsAssistant} /></>
 
   return (
