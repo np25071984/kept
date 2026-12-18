@@ -27,12 +27,13 @@ export function App() {
           <Route path="purchases/:id" element={<PurchasePage />} />
           <Route path="recurring" element={<RecurringPage />} />
           <Route path="reports" element={<Navigate to="/reports/mine" replace />} />
-          <Route path="reports/mine" element={<ReportsPage scope="me" tab="category" />} />
-          <Route path="reports/mine/people" element={<ReportsPage scope="me" tab="people" />} />
-          <Route path="reports/mine/merchants" element={<ReportsPage scope="me" tab="merchants" />} />
-          <Route path="reports/household" element={<ReportsPage scope="household" tab="category" />} />
-          <Route path="reports/household/people" element={<ReportsPage scope="household" tab="people" />} />
-          <Route path="reports/household/merchants" element={<ReportsPage scope="household" tab="merchants" />} />
+          {/* Keyed by scope: switching between Mine and Household starts fresh instead of showing the other's data. */}
+          <Route path="reports/mine" element={<ReportsPage key="me" scope="me" tab="category" />} />
+          <Route path="reports/mine/people" element={<ReportsPage key="me" scope="me" tab="people" />} />
+          <Route path="reports/mine/merchants" element={<ReportsPage key="me" scope="me" tab="merchants" />} />
+          <Route path="reports/household" element={<ReportsPage key="household" scope="household" tab="category" />} />
+          <Route path="reports/household/people" element={<ReportsPage key="household" scope="household" tab="people" />} />
+          <Route path="reports/household/merchants" element={<ReportsPage key="household" scope="household" tab="merchants" />} />
           <Route path="review/:year" element={<ReviewPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="preferences" element={<PreferencesPage />} />

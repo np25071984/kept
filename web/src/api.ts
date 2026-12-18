@@ -85,7 +85,7 @@ export const api = {
   makeRecurring: (body: { transaction_id: string; frequency: string; interval?: number; anchor?: string }) => call<Recurring>('POST', '/api/v1/repeats', body),
   updateRecurring: (id: string, patch: { amount?: number; merchant?: string; frequency?: string; interval?: number; anchor?: string; ends_on?: string | null; paused?: boolean }) => call<Recurring>('PATCH', `/api/v1/repeats/${id}`, patch),
   deleteRecurring: (id: string) => call<void>('DELETE', `/api/v1/repeats/${id}`),
-  summary: (q: Record<string, string>) => call<{ totals: { key: string; amount: number; period: string | null }[]; watched: { group: string; total: number; checked_share: number | null; estimate: number | null }[] }>('GET', `/api/v1/expenses/summary?${new URLSearchParams(q)}`),
+  summary: (q: Record<string, string>) => call<{ first_date: string | null; totals: { key: string; amount: number; period: string | null }[]; watched: { group: string; total: number; checked_share: number | null; estimate: number | null }[] }>('GET', `/api/v1/expenses/summary?${new URLSearchParams(q)}`),
   reviews: () => call<{ years: number[] }>('GET', '/api/v1/reviews').then((r) => r.years),
   review: (year: number) => call<Review>('GET', `/api/v1/reviews/${year}`),
   questions: () => call<{ questions: Question[] }>('GET', '/api/v1/questions').then((r) => r.questions),

@@ -29,6 +29,11 @@ export async function getSummary(tx: Tx, caller: Caller, query: SummaryQuery, no
     .where('transactions.date', '<=', to)
     .$if(scope === 'me', (q) => q.where('transactions.spent_by', '=', caller.user_id))
     .$if(scope === 'household', (q) => q.where('transactions.private', '=', false)))
+  const first = await tx.selectFrom('transactions')
+    .select((eb) => eb.fn.min<string | null>('date').as('date'))
+    .$if(scope === 'me', (q) => q.where('spent_by', '=', caller.user_id))
+    .$if(scope === 'household', (q) => q.where('private', '=', false))
+    .executeTakeFirstOrThrow()
 
   const lines: SummaryLine[] = rows.map((row) => ({
     date: row.date,
@@ -55,6 +60,7 @@ export async function getSummary(tx: Tx, caller: Caller, query: SummaryQuery, no
     group_by: groupBy,
     period,
     currency: caller.currency,
+    first_date: first.date,
     totals: summarize(lines, groupBy, period, scope === 'household' ? 2 : 1).map((row) => ({ ...row, amount: fromCents(row.amount) })),
     watched: groups.map((group) => {
       const coverage = computeCoverage(group, [...byTransaction.values()])

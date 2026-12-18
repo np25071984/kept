@@ -128,6 +128,7 @@ export const Summary = z.object({
   group_by: SummaryQuery.shape.group_by.unwrap(),
   period: SummaryQuery.shape.period.unwrap(),
   currency: z.string(),
+  first_date: z.string().nullable().describe('The date of the first purchase in scope, whatever the period; null when there is none.'),
   totals: z.array(z.object({ period: z.string().nullable(), key: z.string(), amount: z.number() })),
   watched: z.array(z.object({
     group: z.string(),
