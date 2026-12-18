@@ -57,7 +57,7 @@ describe('reports', () => {
 describe('comparisons', () => {
   const previous = { month: { from: '2026-11-01', to: '2026-11-18' }, period: { from: '2026-10-01', to: '2026-11-30' } }
 
-  it('shows the sample instead before anything is logged', () => {
+  it('compares nothing before anything is logged', () => {
     expect(comparisons(null, previous)).toBeNull()
   })
 

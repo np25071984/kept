@@ -26,7 +26,7 @@ export function monthlyAverage(months: { amount: number }[]): number | null {
 interface Range { from: string; to: string }
 
 // Which comparisons with the previous period Reports shows: the month so far's and the breakdown's. Each needs the previous
-// range to end on or after the first purchase in scope. null before anything is logged, when Reports shows a sample instead.
+// range to end on or after the first purchase in scope. null before anything is logged, when Reports shows only how to start.
 export function comparisons(first: string | null, previous: { month: Range; period: Range }): { month: boolean; period: boolean } | null {
   if (first == null) return null
   return { month: previous.month.to >= first, period: previous.period.to >= first }
