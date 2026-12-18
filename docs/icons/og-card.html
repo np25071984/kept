@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+body { background: #fafaf7; color: #1d1d1b; font-family: "Noto Sans", system-ui, sans-serif; display: grid; grid-template-columns: 1fr 420px; gap: 44px; padding: 64px 72px; }
+.brand { display: flex; align-items: center; gap: 16px; font-size: 40px; font-weight: 700; color: #2f6b4f; letter-spacing: 0.02em; }
+.brand img { width: 64px; height: 64px; border-radius: 14px; }
+.copy { display: flex; flex-direction: column; justify-content: space-between; }
+h1 { font-size: 50px; line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+h1 span { color: #2f6b4f; display: block; }
+h1, p { text-wrap: balance; }
+p { font-size: 24px; line-height: 1.35; color: #6b6b66; margin: 0; }
+.chat { background: #ece5dc; border-radius: 28px; padding: 22px 20px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-size: 19px; line-height: 1.35; }
+.bubble { max-width: 86%; padding: 10px 16px; border-radius: 18px; white-space: pre-line; box-shadow: 0 1px 1px rgb(0 0 0 / 0.08); }
+.user { align-self: flex-end; background: #d9f2dc; border-bottom-right-radius: 6px; }
+.ai { align-self: flex-start; background: #fff; border-bottom-left-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="copy">
+  <div class="brand"><img src="icon.svg" alt="">Kept</div>
+  <h1>Tell your assistant what you spent. <span>Kept keeps the books.</span></h1>
+  <p>Household expense tracker for ChatGPT, Claude and Gemini</p>
+</div>
+<div class="chat">
+  <div class="bubble user">I just spent $60 at Target. $11 on bath curtains, $22 sneakers for Zoe, the rest is groceries</div>
+  <div class="bubble ai">Log $60 at Target, today?
+Clothing $22 for Zoe
+Home $11, bath curtains
+Groceries $27</div>
+  <div class="bubble user">Yes</div>
+  <div class="bubble ai">Logged $60.00 at Target.</div>
+</div>
+</body>
+</html>

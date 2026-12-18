@@ -10,7 +10,7 @@ describe('robotsTxt', () => {
 
   it('keeps crawlers out of the app, sign-in and API, but lets them render the landing page', () => {
     for (const path of ['/app/', '/oauth/', '/api/', '/mcp']) expect(robots).toContain(`Disallow: ${path}`)
-    for (const path of ['/$', '/privacy', '/app/site.css', '/app/icon.svg']) expect(robots).toContain(`Allow: ${path}`)
+    for (const path of ['/$', '/privacy', '/app/site.css', '/app/icon.svg', '/app/og-card.png']) expect(robots).toContain(`Allow: ${path}`)
   })
 })
 
